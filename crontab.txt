@@ -3,3 +3,5 @@
 17 * * * * $HOME/repo/sync-apt.sh >> $HOME/repo/sync-apt.log 2>&1
 40 * * * * $HOME/taoci-distro/packages/achilles/nightly.sh >> $HOME/taoci-extras.log 2>&1
 */5 * * * * $HOME/taoci-infra/autodeploy.sh >> $HOME/taoci-infra/deploy.log 2>&1
+10 4 * * * $HOME/taoci-infra/release/refresh.sh >> $HOME/taoci-release.log 2>&1
+5,35 * * * * $HOME/taoci-infra/release/push-signed.sh >> $HOME/taoci-release.log 2>&1

@@ -17,6 +17,7 @@ whose `site.css` and logos style the listing pages.
 | `repo/sync-apt.sh` | Hourly: copies the signed APT tree from Pages, verifies it, pushes to R2 |
 | `repo/r2-push.sh` | Rebuilds listing pages and syncs `~/repo/r2` to the R2 bucket `taoci-repo` |
 | `repo/ddns.sh` | Keeps `iso.taocilinux.org` on the current home IP |
+| `release/` | Taoci release snapshots with aptly: `cut-release.sh`, daily `refresh.sh` (security, updates), hourly `push-signed.sh` to R2 `/taoci`. See [release/RELEASES.md](release/RELEASES.md) |
 | `crontab.txt` | ari's crontab, installed by `deploy.sh` |
 | `cloudflare.md` | Cloudflare settings that live outside this repo |
 
