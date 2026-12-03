@@ -36,14 +36,20 @@ update_taoci_repo() {
   ax sh -c 'xargs aptly -config=/etc/aptly.conf repo add taoci < /aptly/work/taoci-debs.txt' | grep -v "^Loading\|already exists" || true
 }
 
-# Copy each published Release to the signing stage (iso.taocilinux.org/release-sign/<suite>/Release); CI signs them.
+# Copy each published Release to the signing stage (iso.taocilinux.org/release-sign/<suite>/Release), with
+# Release.sig: this host's staging key (OpenSSH, namespace taoci-release), which taoci-apt CI checks against
+# keys/stage-allowed-signers before it signs with the archive key. SUITES lists the suites.
 stage_for_signing() {
-  tmp=$(mktemp -d "$SIGN_STAGE.new.XXXXXX")
+  key=${TAOCI_STAGE_KEY:-$HOME/.taoci-stage-key}
+  [ -f "$key" ] || { log "no staging key $key"; exit 1; }
+  tmp=$(mktemp -d "$SIGN_STAGE.new.XXXXXX"); suites=""
   for d in "$APTLY_ROOT"/public/dists/*/; do
     s=$(basename "$d"); mkdir -p "$tmp/$s"; cp "$d/Release" "$tmp/$s/Release"
-    ( cd "$tmp/$s" && sha256sum Release > Release.sha256 )
+    ssh-keygen -q -Y sign -f "$key" -n taoci-release "$tmp/$s/Release"   # writes Release.sig
+    suites="$suites$s
+"
   done
-  ls "$tmp" > "$tmp/SUITES"
+  printf '%s' "$suites" > "$tmp/SUITES"
   chmod -R a+rX "$tmp"; rm -rf "$SIGN_STAGE.old"
   mv "$SIGN_STAGE" "$SIGN_STAGE.old" 2>/dev/null || true; mv "$tmp" "$SIGN_STAGE"; rm -rf "$SIGN_STAGE.old"
   log "staged for signing: $(tr '\n' ' ' < "$SIGN_STAGE/SUITES")"

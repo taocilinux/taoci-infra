@@ -24,7 +24,8 @@ the external drive at `/srv/mirrors/build/aptly` (`public/` is the tree served a
 The Taoci archive key never comes to ari. Signing is split:
 
 1. ari publishes each suite **unsigned** and copies its `Release` to `/srv/iso/release-sign/<suite>/`
-   (`https://iso.taocilinux.org/release-sign/`, list in `SUITES`).
+   (`https://iso.taocilinux.org/release-sign/`, list in `SUITES`), with `Release.sig`: an OpenSSH signature by
+   ari's staging key (`~/.taoci-stage-key`, namespace `taoci-release`).
 2. taocilinux/taoci-apt CI (hourly, `scripts/sign-releases.sh`) signs each one (`InRelease`,
    `Release.gpg`) and publishes the signatures on Pages under `release-sign/`. It signs only files whose
    `Origin` is Taoci and whose `Suite` matches the name.
@@ -33,8 +34,11 @@ The Taoci archive key never comes to ari. Signing is split:
    packages first, indexes next, signatures last. A suite whose `Release` changed but is not signed yet
    keeps its previous signed copy on R2. `repo/r2-push.sh` never touches `/taoci/`.
 
-Trust note: CI signs what ari stages, so whoever controls ari controls the release contents, as with
-any build host. CI's checks stop it from signing anything that is not a Taoci release index.
+Trust note: CI signs only a `Release` whose `Release.sig` verifies against the staging key pinned in
+taoci-apt (`keys/stage-allowed-signers`, namespace `taoci-release`), whose `Origin` is Taoci and whose `Suite`
+matches, and whose `Date` is not older than the copy it signed before. Taking over the web server or DNS is
+not enough to get an index signed; the staging key on ari is. Whoever controls ari controls the release
+contents, as with any build host.
 
 ## Daily: security and updates (`refresh.sh`, 04:10)
 
