@@ -1,0 +1,56 @@
+# Sourced by the release scripts. Not run on its own.
+set -eu
+HERE=$(cd "$(dirname "$0")" && pwd)
+. "$HERE/release.env"
+log() { echo "$(date -Is) $*"; }
+ap() { "$HERE/aptly.sh" aptly -config=/etc/aptly.conf "$@"; }
+ax() { "$HERE/aptly.sh" "$@"; }   # any command in the aptly container
+mkdir -p "$APTLY_ROOT/work" "$APTLY_ROOT/home"
+# One release job at a time (cut, refresh, push). LOCK_NOWAIT=1: leave quietly when another one runs.
+exec 9>"$APTLY_ROOT/.lock"
+flock ${LOCK_NOWAIT:+-n} 9 || { log "another release job is running"; exit 0; }
+DEBKEY=-keyring=/usr/share/keyrings/debian-archive-keyring.gpg
+EP=filesystem:taoci:.                     # publish endpoint: $APTLY_ROOT/public = https://repo.taocilinux.org/taoci
+comps_csv() { echo "$COMPONENTS" | tr ' ' ','; }
+has() { ap "$1" show "$2" >/dev/null 2>&1; }   # has mirror|repo|snapshot NAME
+published() { ap publish list -raw 2>/dev/null | grep -q " $1$"; }
+
+# Debian mirrors, one per component (aptly snapshots carry no component, so each is published as its own).
+update_mirrors() {
+  for c in $COMPONENTS; do
+    has mirror "deb-$c" || ap mirror create $DEBKEY -architectures="$ARCHS" "deb-$c" "$DEBIAN_MIRROR" "$DEBIAN_SUITE" "$c"
+    ap mirror update $DEBKEY -max-tries=5 "deb-$c" | tail -1
+    # Debian starts security support for testing only near its freeze: the mirror exists once the suite has the component.
+    has mirror "debsec-$c" || ap mirror create $DEBKEY -architectures="$ARCHS" "debsec-$c" "$DEBIAN_SECURITY" "$DEBIAN_SUITE-security" "$c" \
+      >/dev/null 2>&1 || continue
+    ap mirror update $DEBKEY -max-tries=5 "debsec-$c" | tail -1
+  done
+}
+
+# Taoci's own packages (kernel, taoci-base, Glaze, extras) from the verified copy of repo.taocilinux.org/apt (forky).
+update_taoci_repo() {
+  has repo taoci || ap repo create -comment "Taoci packages from repo.taocilinux.org/apt" -distribution "$DEBIAN_SUITE" -component main taoci
+  ax sh -c 'cd /taoci-apt && for p in dists/'"$DEBIAN_SUITE"'/main/binary-*/Packages; do sed -n "s/^Filename: //p" "$p"; done | sort -u |
+    sed "s#^#/taoci-apt/#" > /aptly/work/taoci-debs.txt'
+  [ -s "$APTLY_ROOT/work/taoci-debs.txt" ] || { log "no Taoci packages in $TAOCI_APT_CACHE"; exit 1; }
+  ax sh -c 'xargs aptly -config=/etc/aptly.conf repo add taoci < /aptly/work/taoci-debs.txt' | grep -v "^Loading\|already exists" || true
+}
+
+# Copy each published Release to the signing stage (iso.taocilinux.org/release-sign/<suite>/Release), with
+# Release.sig: this host's staging key (OpenSSH, namespace taoci-release), which taoci-apt CI checks against
+# keys/stage-allowed-signers before it signs with the archive key. SUITES lists the suites.
+stage_for_signing() {
+  key=${TAOCI_STAGE_KEY:-$HOME/.taoci-stage-key}
+  [ -f "$key" ] || { log "no staging key $key"; exit 1; }
+  tmp=$(mktemp -d "$SIGN_STAGE.new.XXXXXX"); suites=""
+  for d in "$APTLY_ROOT"/public/dists/*/; do
+    s=$(basename "$d"); mkdir -p "$tmp/$s"; cp "$d/Release" "$tmp/$s/Release"
+    ssh-keygen -q -Y sign -f "$key" -n taoci-release "$tmp/$s/Release"   # writes Release.sig
+    suites="$suites$s
+"
+  done
+  printf '%s' "$suites" > "$tmp/SUITES"
+  chmod -R a+rX "$tmp"; rm -rf "$SIGN_STAGE.old"
+  mv "$SIGN_STAGE" "$SIGN_STAGE.old" 2>/dev/null || true; mv "$tmp" "$SIGN_STAGE"; rm -rf "$SIGN_STAGE.old"
+  log "staged for signing: $(tr '\n' ' ' < "$SIGN_STAGE/SUITES")"
+}
