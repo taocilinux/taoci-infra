@@ -1,0 +1,23 @@
+# taoci-infra
+
+Scripts and config for the Taoci download hosts. Deployed to `ari@ari-mirror`, which pulls
+this repo every 5 minutes (`autodeploy.sh`) and redeploys on any change here or on the
+`main` branch of [taocilinux.github.io](https://github.com/taocilinux/taocilinux.github.io),
+whose `site.css` and logos style the listing pages.
+
+| Path | What |
+|---|---|
+| `web/mkindex.py` | Listing pages for iso. and repo., in the main site's style |
+| `iso/publish.sh` | Publishes a built ISO to `/srv/iso/<date>/`, `latest` link, keeps 3 |
+| `iso/nightly.sh` | 02:30 build of `taoci-gnu-linux` main, then publish |
+| `iso/setup-iso-root.sh` | Root, by hand: nginx (hardened), TLS, fail2ban, ufw, key-only SSH |
+| `iso/move-to-drive-root.sh` | Root, by hand: `/srv/iso` and Docker data onto the external drive |
+| `repo/sync-apt.sh` | Hourly: copies the signed APT tree from Pages, verifies it, pushes to R2 |
+| `repo/r2-push.sh` | Rebuilds listing pages and syncs `~/repo/r2` to the R2 bucket `taoci-repo` |
+| `repo/ddns.sh` | Keeps `iso.taocilinux.org` on the current home IP |
+| `crontab.txt` | ari's crontab, installed by `deploy.sh` |
+| `cloudflare.md` | Cloudflare settings that live outside this repo |
+
+Secrets are never in this repo: `~/.cf-token` and `~/.r2-taoci` on ari-mirror (mode 600).
+To change a host: edit here, merge to `main`, and it is live within 5 minutes
+(`~/taoci-infra/deploy.log`).

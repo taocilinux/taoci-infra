@@ -1,0 +1,14 @@
+#!/bin/sh
+# Rebuild the listing pages of the repo staging tree and mirror it to the R2
+# bucket behind https://repo.taocilinux.org.  Usage: r2-push.sh [staging dir]
+set -eu
+SRC=${1:-$HOME/repo/r2}
+set -a; . "$HOME/.r2-taoci"; set +a
+export RCLONE_CONFIG_R2_TYPE=s3 RCLONE_CONFIG_R2_PROVIDER=Cloudflare \
+  RCLONE_CONFIG_R2_ACCESS_KEY_ID="$AWS_ACCESS_KEY_ID" RCLONE_CONFIG_R2_SECRET_ACCESS_KEY="$AWS_SECRET_ACCESS_KEY" \
+  RCLONE_CONFIG_R2_ENDPOINT="$R2_ENDPOINT" RCLONE_CONFIG_R2_NO_CHECK_BUCKET=true
+# Pull files other tools uploaded to the bucket (only ones missing here, so newer local files win), so the sync never deletes them.
+rclone copy "r2:$R2_BUCKET" "$SRC" --ignore-existing --exclude "index.html" --exclude "**/index.html" -q
+python3 "$HOME/iso/web/mkindex.py" repo "$SRC" "$HOME/iso/web/assets"
+rclone sync "$SRC" "r2:$R2_BUCKET" --exclude ".*" --checksum --fast-list -q
+echo "pushed $SRC to r2:$R2_BUCKET"
