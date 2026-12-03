@@ -4,7 +4,7 @@
     mkindex.py iso  /srv/iso          ASSETS_DIR
     mkindex.py repo /srv/mirrors/repo-r2 ASSETS_DIR
 
-ASSETS_DIR holds site.css, taoci-lockup.svg, taoci-lockup-on-dark.svg and
+ASSETS_DIR holds site.css, taoci-logo-full.svg, taoci-logo-full-on-dark.svg and
 favicon.svg (copied from the taoci-site repo). They are copied to <root>/assets/.
 Every directory under root (not dotfiles, not assets/) gets an index.html.
 """
@@ -13,7 +13,7 @@ import html, os, shutil, string, sys, time
 SITE = "https://taocilinux.org/"
 SITE_CSS = LISTING_CSS = ""
 TEMPLATE = None
-ASSET_FILES = ["site.css", "taoci-lockup.svg", "taoci-lockup-on-dark.svg", "favicon.svg"]
+ASSET_FILES = ["site.css", "taoci-logo-full.svg", "taoci-logo-full-on-dark.svg", "favicon.svg"]
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 

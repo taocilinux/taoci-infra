@@ -12,7 +12,7 @@ install -m 755 web/mkindex.py "$HOME/iso/web/"
 install -m 644 web/template.html web/listing.css "$HOME/iso/web/"
 # Site look comes from the main website, so a UI change there reaches iso. and repo. too.
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
-for f in site.css assets/taoci-lockup.svg assets/taoci-lockup-on-dark.svg assets/favicon.svg; do
+for f in site.css assets/taoci-logo-full.svg assets/taoci-logo-full-on-dark.svg assets/favicon.svg; do
   curl -fsSL --retry 3 -o "$tmp/$(basename "$f")" "$SITE_RAW/$f"
 done
 cp "$tmp"/* "$HOME/iso/web/assets/"
