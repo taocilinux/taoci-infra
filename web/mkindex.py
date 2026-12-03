@@ -8,38 +8,14 @@ ASSETS_DIR holds site.css, taoci-lockup.svg, taoci-lockup-on-dark.svg and
 favicon.svg (copied from the taoci-site repo). They are copied to <root>/assets/.
 Every directory under root (not dotfiles, not assets/) gets an index.html.
 """
-import html, os, shutil, sys, time
+import html, os, shutil, string, sys, time
 
 SITE = "https://taocilinux.org/"
-SITE_CSS = ""
+SITE_CSS = LISTING_CSS = ""
+TEMPLATE = None
 ASSET_FILES = ["site.css", "taoci-lockup.svg", "taoci-lockup-on-dark.svg", "favicon.svg"]
 
-STYLE = """
-.crumbs{font-size:15px;color:var(--muted);margin:0 0 6px}
-.crumbs a{color:var(--muted)}
-h1{margin:0 0 20px;font-size:28px}
-.lead{color:var(--muted);margin:0 0 28px;max-width:44rem}
-.dl{border:1px solid var(--line);border-left:3px solid var(--clay);background:var(--soft);padding:18px 20px;margin:0 0 32px;border-radius:4px}
-.dl h2{margin:0 0 6px;font-size:19px;border:0;padding:0}
-.dl p{margin:6px 0}
-.dl .btn{display:inline-block;background:var(--clay);color:#fff;text-decoration:none;padding:8px 16px;border-radius:4px;font-weight:600;margin:6px 0}
-.dl .btn:hover{filter:brightness(1.08)}
-pre,code{font-family:ui-monospace,"SF Mono",Menlo,"DejaVu Sans Mono",monospace;font-size:14px}
-pre{background:var(--code);padding:12px 14px;border-radius:4px;overflow-x:auto;margin:8px 0}
-.hash{word-break:break-all;font-size:13px;color:var(--muted)}
-.files{display:table;width:100%;border-collapse:collapse;font-size:15px}
-th{text-align:left;font-weight:600;color:var(--muted);border-bottom:1px solid var(--line);padding:8px 10px}
-td{border-bottom:1px solid var(--line);padding:8px 10px;vertical-align:top}
-td.n a{text-decoration:none}
-td.n a:hover{text-decoration:underline}
-td.s,td.d,th.s,th.d{white-space:nowrap;color:var(--muted)}
-td.s,th.s{text-align:right}
-.dir::after{content:"/"}
-.note{color:var(--muted);font-size:14px}
-@media (max-width:560px){td.d,th.d{display:none}}
-footer{border-top:1px solid var(--line);color:var(--muted);font-size:14px}
-footer div{max-width:62rem;margin:0 auto;padding:18px 20px}
-"""
+HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def size(n):
@@ -63,37 +39,11 @@ def page(kind, rel, body):
         href = "../" * (len(parts) - i - 1) or "./"
         crumbs.append(f'<a href="{href}">{esc(p)}</a>')
     heading = esc(parts[-1]) if parts else title
-    return f"""<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{heading} · Taoci GNU/Linux</title>
-<link rel="icon" href="{up}assets/favicon.svg" type="image/svg+xml">
-<style>{SITE_CSS}{STYLE}</style>
-</head>
-<body>
-<header class="top">
-  <div class="top-in">
-    <a class="brand" href="{SITE}"><picture><source srcset="{up}assets/taoci-lockup-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="{up}assets/taoci-lockup.svg" alt="Taoci GNU/Linux" width="116" height="28"></picture></a>
-    <nav aria-label="Main">
-      <a href="{SITE}">Home</a>
-      <a href="{SITE}Linux/">Distribution</a>
-      <a href="https://iso.taocilinux.org/"{' aria-current="page"' if kind == "iso" else ""}>Downloads</a>
-      <a href="https://repo.taocilinux.org/"{' aria-current="page"' if kind == "repo" else ""}>Packages</a>
-      <a href="https://github.com/taocilinux">GitHub</a>
-    </nav>
-  </div>
-</header>
-<main>
-<p class="crumbs">{" / ".join(crumbs)}</p>
-<h1>{heading}</h1>
-{body}
-</main>
-<footer><div>Taoci GNU/Linux · <a href="{SITE}">taocilinux.org</a></div></footer>
-</body>
-</html>
-"""
+    cur = ' aria-current="page"'
+    return TEMPLATE.substitute(
+        site_css=SITE_CSS, listing_css=LISTING_CSS, up=up, site=SITE, heading=heading,
+        crumbs=" / ".join(crumbs), body=body,
+        iso_current=cur if kind == "iso" else "", repo_current=cur if kind == "repo" else "")
 
 
 def listing(path, rel):
@@ -185,6 +135,9 @@ def main():
     global SITE_CSS
     kind, root, assets = sys.argv[1], os.path.abspath(sys.argv[2]), sys.argv[3]
     SITE_CSS = open(os.path.join(assets, "site.css")).read()
+    global LISTING_CSS, TEMPLATE
+    LISTING_CSS = open(os.path.join(HERE, "listing.css")).read()
+    TEMPLATE = string.Template(open(os.path.join(HERE, "template.html")).read())
     os.makedirs(os.path.join(root, "assets"), exist_ok=True)
     for f in ASSET_FILES:
         shutil.copyfile(os.path.join(assets, f), os.path.join(root, "assets", f))

@@ -1,0 +1,26 @@
+/* Extra styles for the iso. and repo. listing pages; the base look is the main site's site.css. */
+.crumbs{font-size:15px;color:var(--muted);margin:0 0 6px}
+.crumbs a{color:var(--muted)}
+h1{margin:0 0 20px;font-size:28px}
+.lead{color:var(--muted);margin:0 0 28px;max-width:44rem}
+.dl{border:1px solid var(--line);border-left:3px solid var(--clay);background:var(--soft);padding:18px 20px;margin:0 0 32px;border-radius:4px}
+.dl h2{margin:0 0 6px;font-size:19px;border:0;padding:0}
+.dl p{margin:6px 0}
+.dl .btn{display:inline-block;background:var(--clay);color:#fff;text-decoration:none;padding:8px 16px;border-radius:4px;font-weight:600;margin:6px 0}
+.dl .btn:hover{filter:brightness(1.08)}
+pre,code{font-family:ui-monospace,"SF Mono",Menlo,"DejaVu Sans Mono",monospace;font-size:14px}
+pre{background:var(--code);padding:12px 14px;border-radius:4px;overflow-x:auto;margin:8px 0}
+.hash{word-break:break-all;font-size:13px;color:var(--muted)}
+.files{display:table;width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:600;color:var(--muted);border-bottom:1px solid var(--line);padding:8px 10px}
+td{border-bottom:1px solid var(--line);padding:8px 10px;vertical-align:top}
+td.n a{text-decoration:none}
+td.n a:hover{text-decoration:underline}
+td.s,td.d,th.s,th.d{white-space:nowrap;color:var(--muted)}
+td.s,th.s{text-align:right}
+.dir::after{content:"/"}
+.note{color:var(--muted);font-size:14px}
+@media (max-width:560px){td.d,th.d{display:none}
+}
+footer{border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+footer div{max-width:62rem;margin:0 auto;padding:18px 20px}

@@ -9,6 +9,7 @@ mkdir -p "$HOME/iso/web/assets" "$HOME/repo"
 install -m 755 iso/*.sh "$HOME/iso/"
 install -m 755 repo/*.sh "$HOME/repo/"
 install -m 755 web/mkindex.py "$HOME/iso/web/"
+install -m 644 web/template.html web/listing.css "$HOME/iso/web/"
 # Site look comes from the main website, so a UI change there reaches iso. and repo. too.
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 for f in site.css assets/taoci-lockup.svg assets/taoci-lockup-on-dark.svg assets/favicon.svg; do

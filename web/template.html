@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${heading} · Taoci GNU/Linux</title>
+<link rel="icon" href="${up}assets/favicon.svg" type="image/svg+xml">
+<style>${site_css}
+${listing_css}</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="${site}"><picture><source srcset="${up}assets/taoci-lockup-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="${up}assets/taoci-lockup.svg" alt="Taoci GNU/Linux" width="116" height="28"></picture></a>
+    <nav aria-label="Main">
+      <a href="${site}">Home</a>
+      <a href="${site}Linux/">Distribution</a>
+      <a href="https://iso.taocilinux.org/"${iso_current}>Downloads</a>
+      <a href="https://repo.taocilinux.org/"${repo_current}>Packages</a>
+      <a href="https://github.com/taocilinux">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main>
+<p class="crumbs">${crumbs}</p>
+<h1>${heading}</h1>
+${body}
+</main>
+<footer><div>Taoci GNU/Linux · <a href="${site}">taocilinux.org</a></div></footer>
+</body>
+</html>

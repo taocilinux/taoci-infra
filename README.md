@@ -7,7 +7,9 @@ whose `site.css` and logos style the listing pages.
 
 | Path | What |
 |---|---|
-| `web/mkindex.py` | Listing pages for iso. and repo., in the main site's style |
+| `web/template.html` | Page layout for iso. and repo. (header, nav, footer); `${...}` slots are filled by mkindex.py |
+| `web/listing.css` | Extra styles for those pages, on top of the main site's site.css |
+| `web/mkindex.py` | Fills the template with the file listings and the download/setup box |
 | `iso/publish.sh` | Publishes a built ISO to `/srv/iso/<date>/`, `latest` link, keeps 3 |
 | `iso/nightly.sh` | 02:30 build of `taoci-gnu-linux` main, then publish |
 | `iso/setup-iso-root.sh` | Root, by hand: nginx (hardened), TLS, fail2ban, ufw, key-only SSH |
