@@ -14,7 +14,13 @@ head=$(git -C $W/src rev-parse --short HEAD)
 [ "$(cat .last 2>/dev/null)" = "$head" ] && { echo "$(date -Is) $BRANCH $head already published"; exit 0; }
 rm -rf $W/out; mkdir -p $W/out
 echo "$(date -Is) building $BRANCH $head"
-TAOCI_OUT="$W/out" $W/src/build/x86/build-iso.sh
+# One retry: the build fetches repo.taocilinux.org/apt, which R2 can be mid-republish for a minute
+# ("File has unexpected size"). A second failure is real and stops here.
+if ! TAOCI_OUT="$W/out" $W/src/build/x86/build-iso.sh; then
+  echo "$(date -Is) build failed; retrying once in 10 minutes"
+  sleep 600; rm -rf $W/out; mkdir -p $W/out
+  TAOCI_OUT="$W/out" $W/src/build/x86/build-iso.sh
+fi
 iso=$(ls $W/out/*.iso | head -1)
 ./publish.sh "$iso"
 echo "$head" > .last
