@@ -32,6 +32,14 @@ for d in "$pub"/dists/*/; do
 done
 [ -n "$signed" ] || { log "push-signed: nothing signed yet (pending:$pending)"; exit 0; }
 
+# Secondary mirror https://au.repo.taocilinux.org/taoci (nginx here), same order and same pending suites as R2.
+cp "$HERE/taoci-archive-keyring.gpg" "$pub/"
+if [ -d "$MIRROR_ROOT" ] && [ -w "$MIRROR_ROOT" ]; then
+  # shellcheck disable=SC2086  # $pending is a list of suite names
+  MIRROR_LINK=1 KEEP_POOL=$([ -n "$pending" ] && echo 1 || echo 0) "$HOME/repo/mirror-local.sh" "$pub" "$MIRROR_ROOT/taoci" $pending ||
+    log "push-signed: local mirror update failed"
+fi
+
 set -a; . "$HOME/.r2-taoci"; set +a
 export RCLONE_CONFIG_R2_TYPE=s3 RCLONE_CONFIG_R2_PROVIDER=Cloudflare \
   RCLONE_CONFIG_R2_ACCESS_KEY_ID="$AWS_ACCESS_KEY_ID" RCLONE_CONFIG_R2_SECRET_ACCESS_KEY="$AWS_SECRET_ACCESS_KEY" \
@@ -40,7 +48,6 @@ dst="r2:$R2_BUCKET/$R2_PATH"
 ex=""; for s in $pending; do ex="$ex --exclude /$s/**"; done
 # Packages first, then the indexes that point at them; old packages go only when every suite is signed.
 rclone copy "$pub/pool" "$dst/pool" --checksum --fast-list --transfers 16 -q
-cp "$HERE/taoci-archive-keyring.gpg" "$pub/"
 rclone copy "$pub/taoci-archive-keyring.gpg" "$dst/" --checksum -q
 # InRelease last within each suite, so a client never sees a signature for indexes that are not there yet.
 rclone sync "$pub/dists" "$dst/dists" --checksum --fast-list $ex --exclude "*/InRelease" --exclude "*/Release.gpg" -q

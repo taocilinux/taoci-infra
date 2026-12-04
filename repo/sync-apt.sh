@@ -27,6 +27,11 @@ done
 find "$tmp/dists" -name Packages | xargs awk '/^Filename: /{f=$2} /^SHA256: /{print $2"  "f}' | (cd "$tmp" && sha256sum -c --quiet)
 mkdir -p "$CACHE"
 rsync -a --delete "$tmp/" "$CACHE/"
+# Secondary mirror https://au.repo.taocilinux.org/apt (nginx on this host), when its folder exists.
+MIRROR_ROOT=${MIRROR_ROOT:-/srv/mirrors/au-repo}
+if [ -d "$MIRROR_ROOT" ] && [ -w "$MIRROR_ROOT" ]; then
+  "$HOME/repo/mirror-local.sh" "$CACHE" "$MIRROR_ROOT/apt" || echo "sync-apt: local mirror update failed" >&2
+fi
 # Publish through r2-push.sh: styled listings (mkindex.py) + rclone sync of ~/repo/r2.
 # The curl SigV4 uploader below stays as the fallback when rclone fails.
 mkdir -p "$HOME/repo/r2/apt"
