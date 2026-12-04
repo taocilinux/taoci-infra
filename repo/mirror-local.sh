@@ -19,5 +19,5 @@ rsync -a --chmod=D755,F644 --checksum --delete $ex --exclude=InRelease --exclude
 rsync -a --chmod=D755,F644 --checksum $ex --include='*/' --include=InRelease --include=Release.gpg --exclude='*' "$src/dists/" "$dst/dists/"
 if [ "${KEEP_POOL:-0}" != 1 ]; then
   # shellcheck disable=SC2086
-  rsync -a --delete $link --exclude=/dists/ --exclude=index.html "$src/" "$dst/"
+  rsync -a --chmod=D755,F644 --delete $link --exclude=/dists/ --exclude=index.html "$src/" "$dst/"
 fi
