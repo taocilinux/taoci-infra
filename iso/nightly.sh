@@ -14,12 +14,19 @@ head=$(git -C $W/src rev-parse --short HEAD)
 [ "$(cat .last 2>/dev/null)" = "$head" ] && { echo "$(date -Is) $BRANCH $head already published"; exit 0; }
 rm -rf $W/out; mkdir -p $W/out
 echo "$(date -Is) building $BRANCH $head"
+# live-build's full log is in out/, which the retry and the next run wipe: keep the last 10 in logs/
+keep_log() {
+  mkdir -p logs
+  [ -f $W/out/lb-build.log ] && cp $W/out/lb-build.log "logs/lb-$(date -u +%Y%m%dT%H%M)-$head-$1.log"
+  ls -1t logs/lb-*.log 2>/dev/null | tail -n +11 | xargs -r rm -f --
+}
 # One retry: the build fetches repo.taocilinux.org/apt, which R2 can be mid-republish for a minute
 # ("File has unexpected size"). A second failure is real and stops here.
 if ! TAOCI_OUT="$W/out" $W/src/build/x86/build-iso.sh; then
+  keep_log 1
   echo "$(date -Is) build failed; retrying once in 10 minutes"
   sleep 600; rm -rf $W/out; mkdir -p $W/out
-  TAOCI_OUT="$W/out" $W/src/build/x86/build-iso.sh
+  TAOCI_OUT="$W/out" $W/src/build/x86/build-iso.sh || { keep_log 2; exit 1; }
 fi
 iso=$(ls $W/out/*.iso | head -1)
 ./publish.sh "$iso"
