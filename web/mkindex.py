@@ -84,7 +84,7 @@ def listing(path, rel):
 def iso_intro(root):
     latest = os.path.join(root, "latest")
     if not os.path.isdir(latest):
-        return ('<p class="lead">Live and install images of Taoci GNU/Linux, built every night from the main branch. '
+        return ('<p class="lead">Live and install images of Taoci GNU/Linux, built every night from the beta branch. '
                 'The first build has not been published yet.</p>')
     isos = sorted(f for f in os.listdir(latest) if f.endswith(".iso"))
     if not isos:
@@ -98,7 +98,7 @@ def iso_intro(root):
         for line in open(sums):
             if line.strip().endswith(iso):
                 sha = line.split()[0]
-    return f"""<p class="lead">Live and install images of Taoci GNU/Linux, built every night from the main branch. Older builds are kept for a few days.</p>
+    return f"""<p class="lead">Live and install images of Taoci GNU/Linux, built every night from the beta branch. Older builds are kept for a few days.</p>
 <section class="dl">
 <h2>Latest build: {esc(build)}</h2>
 <p><a class="btn" href="latest/{esc(iso)}">Download ISO</a> <span class="note">{esc(iso)}, {size(st.st_size)}, x86_64</span></p>
