@@ -50,7 +50,7 @@ log "security: $taken source package(s) checked in"
 # from -security again) and say so. It is tried again every day, and goes in once its dependencies are in.
 # Holding back works on the whole source package: dropping one binary (libasound2-data) while keeping its siblings
 # (libasound2t64, which needs the new data) leaves the suite uninstallable and broke every ISO build from 2026-12-06.
-ap publish update -skip-signing "$V-security" "$EP" >/dev/null
+ap publish update -skip-signing "$V-security" "$EP" >/dev/null; drop_stale_sigs "$V-security"
 : > "$W/security-have.txt"
 for c in $COMPONENTS; do
   ap repo search -format='{{.Package}} {{.Version}} {{.Architecture}} {{.Source}}' "security-$V-$c" 'Name' >> "$W/security-have.txt" 2>/dev/null || true
@@ -71,9 +71,9 @@ if [ -s "$W/security-have.txt" ]; then
   done
 fi
 
-for s in "$V-updates" "$V-security"; do ap publish update -skip-signing "$s" "$EP" | tail -1; done
+for s in "$V-updates" "$V-security"; do ap publish update -skip-signing "$s" "$EP" | tail -1; drop_stale_sigs "$s"; done
 for s in "$TAOCI_ALIAS-updates" "$TAOCI_ALIAS-security"; do
   # the alias publishes the same repos when it points at this release
-  published "$s" && [ "$(ap publish show "$s" "$EP" 2>/dev/null | grep -c "$V")" -gt 0 ] && ap publish update -skip-signing "$s" "$EP" | tail -1
+  published "$s" && [ "$(ap publish show "$s" "$EP" 2>/dev/null | grep -c "$V")" -gt 0 ] && ap publish update -skip-signing "$s" "$EP" | tail -1 && drop_stale_sigs "$s"
 done
 stage_for_signing

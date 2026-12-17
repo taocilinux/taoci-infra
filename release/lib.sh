@@ -3,6 +3,16 @@ set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/release.env"
 log() { echo "$(date -Is) $*"; }
+# publish update -skip-signing rewrites Release but leaves the signed InRelease/Release.gpg that push-signed.sh copied
+# in, which now sign a different file: apt (installable.sh, the local mirror) then sees a hash mismatch. Drop them;
+# push-signed.sh puts the CI signature of the new Release back.
+drop_stale_sigs() {
+  d="$APTLY_ROOT/public/dists/$1"
+  [ -f "$d/InRelease" ] || [ -f "$d/Release.gpg" ] || return 0
+  if ! { gpgv --keyring "$HERE/taoci-archive-keyring.gpg" --output - "$d/InRelease" 2>/dev/null | cmp -s - "$d/Release"; }; then
+    rm -f "$d/InRelease" "$d/Release.gpg"
+  fi
+}
 ap() { "$HERE/aptly.sh" aptly -config=/etc/aptly.conf "$@"; }
 ax() { "$HERE/aptly.sh" "$@"; }   # any command in the aptly container
 mkdir -p "$APTLY_ROOT/work" "$APTLY_ROOT/home"
