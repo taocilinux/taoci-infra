@@ -13,8 +13,10 @@ drop_stale_sigs() {
     rm -f "$d/InRelease" "$d/Release.gpg"
   fi
 }
-ap() { "$HERE/aptly.sh" aptly -config=/etc/aptly.conf "$@"; }
-ax() { "$HERE/aptly.sh" "$@"; }   # any command in the aptly container
+# aptly.sh runs docker with -i: without </dev/null each call would eat the rest of a `while read` loop's input,
+# so only the first security fix (or Taoci package) of each run was ever checked in.
+ap() { "$HERE/aptly.sh" aptly -config=/etc/aptly.conf "$@" </dev/null; }
+ax() { "$HERE/aptly.sh" "$@" </dev/null; }   # any command in the aptly container
 mkdir -p "$APTLY_ROOT/work" "$APTLY_ROOT/home"
 # One release job at a time (cut, refresh, push). LOCK_NOWAIT=1: leave quietly when another one runs.
 exec 9>"$APTLY_ROOT/.lock"
