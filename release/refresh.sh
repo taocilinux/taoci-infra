@@ -48,19 +48,27 @@ log "security: $taken source package(s) checked in"
 
 # A fix built against newer libraries than the release has cannot be installed on 26.12: hold it back (remove it
 # from -security again) and say so. It is tried again every day, and goes in once its dependencies are in.
+# Holding back works on the whole source package: dropping one binary (libasound2-data) while keeping its siblings
+# (libasound2t64, which needs the new data) leaves the suite uninstallable and broke every ISO build from 2026-12-06.
 ap publish update -skip-signing "$V-security" "$EP" >/dev/null
 : > "$W/security-have.txt"
 for c in $COMPONENTS; do
-  ap repo search -format='{{.Package}} {{.Version}} {{.Architecture}}' "security-$V-$c" 'Name' >> "$W/security-have.txt" 2>/dev/null || true
+  ap repo search -format='{{.Package}} {{.Version}} {{.Architecture}} {{.Source}}' "security-$V-$c" 'Name' >> "$W/security-have.txt" 2>/dev/null || true
 done
 if [ -s "$W/security-have.txt" ]; then
   ax sh /release/installable.sh "$V" /aptly/work/security-have.txt "$COMPONENTS" "$ARCHS" > "$W/security-held.txt"
-  while read -r p v a; do
+  # installable.sh passes the source (4th field) through: aptly prints "<no value>" for a package built from a
+  # source of the same name, and "name (version)" for a binNMU
+  while read -r p v a src; do
+    src=${src%% *}; case "$src" in ""|"<no") src=$p;; esac
+    echo "$src $v"
+  done < "$W/security-held.txt" | sort -u | while read -r src v; do
     for c in $COMPONENTS; do
-      ap repo remove "security-$V-$c" "Name (= $p), Version (= $v), \$Architecture (= $a)" >/dev/null 2>&1 || true
+      ap repo remove "security-$V-$c" "\$Source ($src), Version (= $v)" >/dev/null 2>&1 || true
+      ap repo remove "security-$V-$c" "Name (= $src), Version (= $v)" >/dev/null 2>&1 || true
     done
-    log "security: held back $p $v ($a): its dependencies are not in $V"
-  done < "$W/security-held.txt"
+    log "security: held back source $src $v and all its packages: some of them need packages that are not in $V"
+  done
 fi
 
 for s in "$V-updates" "$V-security"; do ap publish update -skip-signing "$s" "$EP" | tail -1; done
