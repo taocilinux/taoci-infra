@@ -47,12 +47,15 @@ export RCLONE_CONFIG_R2_TYPE=s3 RCLONE_CONFIG_R2_PROVIDER=Cloudflare \
 dst="r2:$R2_BUCKET/$R2_PATH"
 ex=""; for s in $pending; do ex="$ex --exclude /$s/**"; done
 # Packages first, then the indexes that point at them; old packages go only when every suite is signed.
-rclone copy "$pub/pool" "$dst/pool" --checksum --fast-list --transfers 16 -q
+# Pool files never change once written (the name carries package, version and arch, and the indexes pin their
+# hashes), so name and size are enough: --checksum re-read all 170 GB every run, took over an hour and kept the
+# release lock away from refresh.sh.
+rclone copy "$pub/pool" "$dst/pool" --size-only --fast-list --transfers 16 -q
 rclone copy "$pub/taoci-archive-keyring.gpg" "$dst/" --checksum -q
 # InRelease last within each suite, so a client never sees a signature for indexes that are not there yet.
 rclone sync "$pub/dists" "$dst/dists" --checksum --fast-list $ex --exclude "*/InRelease" --exclude "*/Release.gpg" -q
 for s in $signed; do
   rclone copy "$pub/dists/$s" "$dst/dists/$s" --checksum --include "/InRelease" --include "/Release.gpg" -q
 done
-[ -z "$pending" ] && rclone sync "$pub/pool" "$dst/pool" --checksum --fast-list -q
+[ -z "$pending" ] && rclone sync "$pub/pool" "$dst/pool" --size-only --fast-list -q
 log "push-signed: uploaded$signed${pending:+ (waiting for CI:$pending)}"
