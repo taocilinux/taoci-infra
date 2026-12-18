@@ -46,11 +46,15 @@ def page(kind, rel, body):
         iso_current=cur if kind == "iso" else "", repo_current=cur if kind == "repo" else "")
 
 
-def listing(path, rel):
+# Staging folders other tools fetch by URL; kept off the public ISO page.
+HIDDEN = {"iso": {"extras", "kernel", "release-sign"}}
+
+
+def listing(path, rel, kind=""):
     rows = []
     entries = []
     for name in os.listdir(path):
-        if name.startswith(".") or name == "index.html" or (rel == "" and name == "assets"):
+        if name.startswith(".") or name == "index.html" or (rel == "" and name in HIDDEN.get(kind, set()) | {"assets"}):
             continue
         full = os.path.join(path, name)
         try:
@@ -133,7 +137,7 @@ def main():
             intro = ('<p class="lead">The APT repository is moving here. Until it does, it lives at '
                      '<a href="https://taocilinux.org/taoci-apt/">taocilinux.org/taoci-apt</a>, '
                      'with setup instructions on that page.</p>')
-        out = page(kind, rel, intro + listing(path, rel))
+        out = page(kind, rel, intro + listing(path, rel, kind))
         tmp = os.path.join(path, ".index.html.tmp")
         with open(tmp, "w") as fh:
             fh.write(out)
