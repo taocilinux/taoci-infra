@@ -18,6 +18,19 @@ def newer(a, b):
     return subprocess.run(["dpkg", "--compare-versions", a, "gt", b]).returncode == 0
 
 
+def valid(v):
+    return subprocess.run(["dpkg", "--validate-version", v], capture_output=True).returncode == 0
+
+
+def tracker_version(v):
+    """The tracker sometimes writes "2.0.37-" (that upstream version, any Debian revision), which dpkg rejects.
+    "2.0.37" sorts below every "2.0.37-N", so it keeps that meaning for newer() and for aptly's Version (>= ...)."""
+    v = v.strip()
+    if v.endswith("-"):
+        v = v[:-1]
+    return v if v and valid(v) else None
+
+
 def release_sources(paths):
     """{source: highest version in the release's suites}"""
     have = {}
@@ -49,6 +62,10 @@ def main():
             rel = info.get("releases", {}).get(suite, {})
             fixed = rel.get("fixed_version")
             if rel.get("status") != "resolved" or not fixed or fixed == "0":
+                continue
+            fixed = tracker_version(fixed)
+            if fixed is None:
+                print(f"security.py: {src}: skipping bad tracker version {rel.get('fixed_version')!r}", file=sys.stderr)
                 continue
             if newer(fixed, have[src]) and (best is None or newer(fixed, best)):
                 best = fixed
