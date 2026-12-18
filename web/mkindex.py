@@ -111,24 +111,7 @@ sudo dd if={esc(iso)} of=/dev/sdX bs=4M status=progress oflag=sync</pre>
 
 
 def repo_intro(root):
-    dists = os.path.join(root, "apt", "dists")
-    suites = sorted(d for d in os.listdir(dists) if os.path.isdir(os.path.join(dists, d))) if os.path.isdir(dists) else []
-    keys = sorted(f for f in os.listdir(os.path.join(root, "apt")) if f.endswith((".gpg", ".asc"))) if os.path.isdir(os.path.join(root, "apt")) else []
-    if not suites:
-        return ('<p class="lead">APT packages for Taoci GNU/Linux: the Glaze desktop, the Taoci kernel and tools, '
-                'and extras. Taoci systems come with this repository set up. The packages are being moved here now; until then they are at <a href="https://taocilinux.org/taoci-apt/">taocilinux.org/taoci-apt</a>.</p>')
-    suite = "forky" if "forky" in suites else suites[0]
-    others = [x for x in suites if x != suite]
-    key = "taoci-archive-keyring.gpg" if "taoci-archive-keyring.gpg" in keys else (keys[0] if keys else "taoci-archive-keyring.gpg")
-    also = f" Older installs on {', '.join(others)} use that suite name instead." if others else ""
-    return f"""<p class="lead">APT packages for Taoci GNU/Linux: the Glaze desktop, the Taoci kernel and tools, and extras. Taoci is built on Debian testing ({esc(suite)}), for amd64 and arm64. Taoci systems come with this repository set up.</p>
-<p>URL <code>https://repo.taocilinux.org/apt</code> &nbsp; Suite <code>{esc(suite)}</code> &nbsp; Component <code>main</code>.{esc(also)}</p>
-<p>To add it to another Debian testing system:</p>
-<pre>sudo curl -fsSLo /usr/share/keyrings/taoci.gpg https://repo.taocilinux.org/apt/{esc(key)}
-echo "deb [signed-by=/usr/share/keyrings/taoci.gpg] https://repo.taocilinux.org/apt {esc(suite)} main" | \\
-  sudo tee /etc/apt/sources.list.d/taoci.list
-sudo apt update</pre>
-<h2>Files</h2>"""
+    return '<p class="lead">Packages for Taoci GNU/Linux.</p>'
 
 
 def main():
