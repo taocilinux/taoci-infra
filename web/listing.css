@@ -22,5 +22,7 @@ td.s,th.s{text-align:right}
 .note{color:var(--muted);font-size:14px}
 @media (max-width:560px){td.d,th.d{display:none}
 }
+/* The links scroll sideways on a phone, and no script runs here to bring the current one into view. */
+@media (max-width:720px){.top nav a[aria-current="page"]{order:-1}}
 footer{border-top:1px solid var(--line);color:var(--muted);font-size:14px}
 footer div{max-width:62rem;margin:0 auto;padding:18px 20px}

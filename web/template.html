@@ -1,21 +1,27 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="night calm">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${heading} · Taoci GNU/Linux</title>
+<meta name="theme-color" content="#0d0705">
 <link rel="icon" href="${up}assets/favicon.svg" type="image/svg+xml">
 <style>${site_css}
 ${listing_css}</style>
 </head>
 <body>
+<div class="sky-back" aria-hidden="true"></div>
 <header class="top">
   <div class="top-in">
-    <a class="brand" href="${site}"><picture><source srcset="${up}assets/taoci-logo-full-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="${up}assets/taoci-logo-full.svg" alt="Taoci GNU/Linux" width="135" height="34"></picture></a>
+    <a class="brand" href="${site}"><img src="${up}assets/taoci-logo-full-on-dark.svg" alt="Taoci GNU/Linux" width="135" height="34"></a>
     <nav aria-label="Main">
       <a href="${site}">Home</a>
       <a href="${site}Linux/">Distribution</a>
-      <a href="https://iso.taocilinux.org/"${iso_current}>Downloads</a>
+      <a href="${site}news/">News</a>
+      <a href="${site}issues/">Issues</a>
+      <a href="${site}compatibility/">Compatibility</a>
+      <a href="https://glaze.mandrusia.com/">Glaze</a>
+      <a href="https://iso.taocilinux.org/"${iso_current}>Download</a>
       <a href="https://repo.taocilinux.org/"${repo_current}>Packages</a>
       <a href="https://github.com/taocilinux">GitHub</a>
     </nav>
