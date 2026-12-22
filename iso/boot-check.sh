@@ -16,11 +16,16 @@ exec >/dev/ttyS0 2>&1
 export SYSTEMD_COLORS=0 SYSTEMD_PAGER=cat
 bad=0
 no() { echo "taoci-check: FAIL $*"; bad=1; }
-# the session: compositor and shell of the live user, still there 15 seconds later
-i=0; until pgrep -x glaze-shell >/dev/null || [ $i -ge 60 ]; do sleep 2; i=$((i+1)); done
+# the session of the live user, still there 15 seconds later. Without 3D or with little memory it is glaze-compositor
+# drawing its own shell (core), otherwise a compositor plus glaze-shell (full). Names are cut at 15 characters, hence -f.
+comp() { pgrep -x sway >/dev/null || pgrep -f '^glaze-compositor' >/dev/null; }
+profile() { sed -n 's/^glaze-session: profile //p' /home/*/session.log 2>/dev/null | tail -n 1; }
+up() { comp && { [ "$(profile)" = core ] || pgrep -x glaze-shell >/dev/null; }; }
+i=0; until up || [ $i -ge 60 ]; do sleep 2; i=$((i+1)); done
 sleep 15
-pgrep -x glaze-shell >/dev/null || no "glaze-shell is not running"
-pgrep -x sway >/dev/null || pgrep -x glaze-compositor >/dev/null || no "no compositor is running"
+comp || no "no compositor is running"
+[ "$(profile)" = core ] || pgrep -x glaze-shell >/dev/null || no "glaze-shell is not running"
+echo "taoci-check: Glaze profile $(profile)"
 f=$(systemctl --failed --plain --no-legend | cut -d' ' -f1 | tr '\n' ' ')
 [ -z "$f" ] || no "failed units: $f"
 for u in $f; do journalctl -b --no-pager -o cat -n 6 -u "$u" | sed "s/^/taoci-check:   $u: /"; done
