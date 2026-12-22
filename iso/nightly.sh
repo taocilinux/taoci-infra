@@ -4,6 +4,7 @@
 # another ISO build is running (shared docker volumes taoci-work/taoci-cargo).
 set -euo pipefail
 cd "$HOME/iso"
+mkdir -p logs
 W=/srv/mirrors/build
 BRANCH="${TAOCI_BRANCH:-beta}"
 exec 9>"$HOME/iso/.lock"; flock -n 9 || { echo "$(date -Is) another nightly is running"; exit 0; }
@@ -30,5 +31,9 @@ if ! TAOCI_OUT="$W/out" $W/src/build/x86/build-iso.sh; then
   TAOCI_OUT="$W/out" $W/src/build/x86/build-iso.sh || { keep_log 2; exit 1; }
 fi
 iso=$(ls $W/out/*.iso | head -1)
+# Boot it before anyone downloads it. A failed check keeps the previous build online and is tried again tomorrow.
+if ! ./boot-check.sh "$iso" "$HOME/iso/logs/boot-latest.png"; then
+  echo "$(date -Is) $BRANCH $head failed the boot check: not published ($iso)"; exit 1
+fi
 ./publish.sh "$iso"
 echo "$head" > .last
