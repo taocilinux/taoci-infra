@@ -52,10 +52,13 @@ ex=""; for s in $pending; do ex="$ex --exclude /$s/**"; done
 # release lock away from refresh.sh.
 rclone copy "$pub/pool" "$dst/pool" --size-only --fast-list --transfers 16 -q
 rclone copy "$pub/taoci-archive-keyring.gpg" "$dst/" --checksum -q
+# Cloudflare keeps .gz and .bz2 for four hours unless told otherwise, so Packages.gz stayed old next to a new
+# InRelease. apt reads by-hash and never noticed, debootstrap and mirrors would get a hash mismatch.
+nocache="Cache-Control: no-cache"
 # InRelease last within each suite, so a client never sees a signature for indexes that are not there yet.
-rclone sync "$pub/dists" "$dst/dists" --checksum --fast-list $ex --exclude "*/InRelease" --exclude "*/Release.gpg" -q
+rclone sync "$pub/dists" "$dst/dists" --checksum --header-upload "$nocache" --fast-list $ex --exclude "*/InRelease" --exclude "*/Release.gpg" -q
 for s in $signed; do
-  rclone copy "$pub/dists/$s" "$dst/dists/$s" --checksum --include "/InRelease" --include "/Release.gpg" -q
+  rclone copy "$pub/dists/$s" "$dst/dists/$s" --checksum --header-upload "$nocache" --include "/InRelease" --include "/Release.gpg" -q
 done
 [ -z "$pending" ] && rclone sync "$pub/pool" "$dst/pool" --size-only --fast-list -q
 log "push-signed: uploaded$signed${pending:+ (waiting for CI:$pending)}"
