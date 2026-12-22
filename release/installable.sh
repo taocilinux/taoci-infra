@@ -18,7 +18,12 @@ for a in $(echo "$archs" | tr ',' ' '); do
     -o Dir::Etc::Preferences=/dev/null -o Dir::Etc::PreferencesParts=/nonexistent \
     -o APT::Architecture="$a" -o APT::Architectures="$a"
   apt-get "$@" -qq update >/dev/null 2>&1
-  awk -v a="$a" '$3 == a || ($3 == "all" && a == "amd64")' "$list" | while read -r p v ar; do
-    apt-get "$@" -s -qq install --no-install-recommends "$p=$v" >/dev/null 2>&1 || echo "$p $v $ar"
-  done
+  # one apt run per package: eight at a time, a pass over 1300 packages took 49 minutes in a row
+  # shellcheck disable=SC2016
+  awk -v a="$a" '$3 == a || ($3 == "all" && a == "amd64")' "$list" | xargs -r -d '\n' -n1 -P"${JOBS:-8}" sh -c '
+    for line; do :; done
+    n=$#; i=0
+    for x; do i=$((i+1)); shift; [ "$i" -lt "$n" ] && set -- "$@" "$x"; done
+    p=${line%% *}; v=${line#* }; v=${v%% *}
+    apt-get "$@" -s -qq install --no-install-recommends "$p=$v" >/dev/null 2>&1 || echo "$line"' sh "$@"
 done
