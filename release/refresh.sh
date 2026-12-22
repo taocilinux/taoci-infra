@@ -50,13 +50,23 @@ log "security: $taken source package(s) checked in"
 # from -security again) and say so. It is tried again every day, and goes in once its dependencies are in.
 # Holding back works on the whole source package: dropping one binary (libasound2-data) while keeping its siblings
 # (libasound2t64, which needs the new data) leaves the suite uninstallable and broke every ISO build from 2026-12-06.
-ap publish update -skip-signing "$V-security" "$EP" >/dev/null; drop_stale_sigs "$V-security"
-: > "$W/security-have.txt"
-for c in $COMPONENTS; do
-  ap repo search -format='{{.Package}} {{.Version}} {{.Architecture}} {{.Source}}' "security-$V-$c" 'Name' >> "$W/security-have.txt" 2>/dev/null || true
-done
-if [ -s "$W/security-have.txt" ]; then
+# Repeated until a pass holds nothing: holding ffmpeg back takes libavcodec63 away from qt6-multimedia and freerdp3,
+# which passed while it was there. One pass left both in, and KDE and GNOME uninstallable.
+pass=0
+while :; do
+  pass=$((pass+1))
+  ap publish update -skip-signing "$V-security" "$EP" >/dev/null; drop_stale_sigs "$V-security"
+  : > "$W/security-have.txt"
+  for c in $COMPONENTS; do
+    ap repo search -format='{{.Package}} {{.Version}} {{.Architecture}} {{.Source}}' "security-$V-$c" 'Name' >> "$W/security-have.txt" 2>/dev/null || true
+  done
+  [ -s "$W/security-have.txt" ] || break
   ax sh /release/installable.sh "$V" /aptly/work/security-have.txt "$COMPONENTS" "$ARCHS" > "$W/security-held.txt"
+  [ -s "$W/security-held.txt" ] || break
+  if [ "$pass" -gt 10 ]; then
+    log "security: packages still not installable after $((pass-1)) passes, not staging: $(cut -d' ' -f1 "$W/security-held.txt" | sort -u | tr '\n' ' ')"
+    exit 1
+  fi
   # installable.sh passes the source (4th field) through: aptly prints "<no value>" for a package built from a
   # source of the same name, and "name (version)" for a binNMU
   while read -r p v a src; do
@@ -67,9 +77,9 @@ if [ -s "$W/security-have.txt" ]; then
       ap repo remove "security-$V-$c" "\$Source ($src), Version (= $v)" >/dev/null 2>&1 || true
       ap repo remove "security-$V-$c" "Name (= $src), Version (= $v)" >/dev/null 2>&1 || true
     done
-    log "security: held back source $src $v and all its packages: some of them need packages that are not in $V"
+    log "security: held back source $src $v and all its packages (pass $pass): some of them need packages that are not in $V"
   done
-fi
+done
 
 for s in "$V-updates" "$V-security"; do ap publish update -skip-signing "$s" "$EP" | tail -1; drop_stale_sigs "$s"; done
 for s in "$TAOCI_ALIAS-updates" "$TAOCI_ALIAS-security"; do
