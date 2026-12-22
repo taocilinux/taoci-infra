@@ -4,8 +4,8 @@
     mkindex.py iso  /srv/iso          ASSETS_DIR
     mkindex.py repo /srv/mirrors/repo-r2 ASSETS_DIR
 
-ASSETS_DIR holds site.css, taoci-logo-full.svg, taoci-logo-full-on-dark.svg and
-favicon.svg (copied from the taoci-site repo). They are copied to <root>/assets/.
+ASSETS_DIR holds site.css, taoci-logo-full.svg, taoci-logo-full-on-dark.svg,
+favicon.svg and stars.svg (copied from the taoci-site repo). They are copied to <root>/assets/.
 Every directory under root (not dotfiles, not assets/) gets an index.html.
 """
 import html, os, shutil, string, sys, time
@@ -13,7 +13,7 @@ import html, os, shutil, string, sys, time
 SITE = "https://taocilinux.org/"
 SITE_CSS = LISTING_CSS = ""
 TEMPLATE = None
-ASSET_FILES = ["site.css", "taoci-logo-full.svg", "taoci-logo-full-on-dark.svg", "favicon.svg"]
+ASSET_FILES = ["site.css", "taoci-logo-full.svg", "taoci-logo-full-on-dark.svg", "favicon.svg", "stars.svg"]
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -41,7 +41,7 @@ def page(kind, rel, body):
     heading = esc(parts[-1]) if parts else title
     cur = ' aria-current="page"'
     return TEMPLATE.substitute(
-        site_css=SITE_CSS, listing_css=LISTING_CSS, up=up, site=SITE, heading=heading,
+        site_css=SITE_CSS.replace("url(assets/", f"url({up}assets/"), listing_css=LISTING_CSS, up=up, site=SITE, heading=heading,
         crumbs=" / ".join(crumbs), body=body,
         iso_current=cur if kind == "iso" else "", repo_current=cur if kind == "repo" else "")
 
