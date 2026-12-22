@@ -7,7 +7,8 @@ cd "$HOME/iso"
 W=/srv/mirrors/build
 BRANCH="${TAOCI_BRANCH:-beta}"
 exec 9>"$HOME/iso/.lock"; flock -n 9 || { echo "$(date -Is) another nightly is running"; exit 0; }
-if pgrep -f "taoci-builder|build-iso.sh" >/dev/null; then echo "$(date -Is) an ISO build is already running; skip"; exit 0; fi
+# Ask docker, not pgrep: a leftover shell that only mentions build-iso.sh blocked this for days.
+if [ -n "$(docker ps -q -f name=^taoci-work)" ]; then echo "$(date -Is) an ISO build is already running; skip"; exit 0; fi
 [ -d $W/src/.git ] || git clone -q https://github.com/taocilinux/taoci-gnu-linux.git $W/src
 git -C $W/src fetch -q origin "$BRANCH" && git -C $W/src reset -q --hard "origin/$BRANCH"
 head=$(git -C $W/src rev-parse --short HEAD)

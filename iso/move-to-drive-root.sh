@@ -17,7 +17,7 @@ fi
 
 # 2. Docker images, volumes and build cache -> /srv/mirrors/docker
 if [ "$(docker info -f "{{.DockerRootDir}}")" != "$D/docker" ]; then
-  if pgrep -f "taoci-builder|build-iso.sh" >/dev/null; then echo "an ISO build is running: run this again after it finishes" >&2; exit 1; fi
+  if [ -n "$(docker ps -q -f name=^taoci-work)" ]; then echo "an ISO build is running: run this again after it finishes" >&2; exit 1; fi
   systemctl stop docker docker.socket
   install -d -m 710 "$D/docker"
   rsync -aHAX --info=progress2 /var/lib/docker/ "$D/docker/"
