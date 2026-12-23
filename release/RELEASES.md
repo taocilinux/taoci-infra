@@ -3,7 +3,8 @@
 Taoci GNU/Linux ships frozen releases instead of tracking Debian testing live. A release (`26.12`)
 is a snapshot of Debian testing (forky) on the day it is cut, merged with Taoci's own packages
 (kernel, taoci-base, Glaze, extras, grub-btrfs). Installed systems use only
-`https://repo.taocilinux.org/taoci`:
+`https://repo.taocilinux.org/taoci`, suites `current`, `current-updates` and `current-security`, so every
+update arrives with `apt upgrade`, a new release included:
 
 | Suite | What | Changes |
 |---|---|---|
@@ -64,17 +65,28 @@ Releases are named `YY.MM`. To cut `27.06`:
 1. In taocilinux/taoci-gnu-linux: set `VERSION_ID=27.06` (and `PRETTY_NAME`, `VERSION`) in taoci-base's
    `usr/lib/os-release`, the suites in `etc/apt/sources.list.d/taoci.sources`, bump taoci-base to
    `27.06-1`. Merge, and let taoci-apt CI publish that taoci-base (so it is in the Taoci repo).
-2. On ari: `~/taoci-infra/release/cut-release.sh --alias 27.06`. This freezes Debian testing and
-   the Taoci repo, publishes `27.06`, empty `27.06-updates` / `27.06-security`, and moves `current*` to it.
+2. On ari: `~/taoci-infra/release/cut-release.sh 27.06`. This freezes Debian testing and the Taoci repo and
+   publishes `27.06` with empty `27.06-updates` and `27.06-security`. Nobody gets it yet.
 3. Set `TAOCI_RELEASE=27.06` in `release/release.env` (merge to main) so the daily refresh works on it.
-   The previous release keeps its suites; run `refresh.sh 26.12` by hand if it still needs fixes.
-4. Wait for the next taoci-apt CI run and `push-signed.sh` (within the hour; `~/taoci-release.log`),
-   then build and publish the ISO, which is built from the release it ships.
+   Until step 5 it refreshes the release `current*` points at as well. After that, run `refresh.sh 26.12` by
+   hand if the old one still needs fixes.
+4. Wait for the next taoci-apt CI run and `push-signed.sh` (within the hour; `~/taoci-release.log`), then
+   build the ISO, which is built from the release it ships, and test it.
+5. `~/taoci-infra/release/promote-release.sh 27.06` moves `current*` to it. Every installed system gets the
+   release with its next `apt upgrade`, so this is the point of no return.
 
-Users move with `taoci release-upgrade`: it reads the signed `current` suite, takes a Snapper snapshot,
-rewrites the suites in `taoci.sources` and runs a full upgrade.
+`promote-release.sh` first simulates that upgrade for the ISO's packages and for each desktop the installer
+offers (`release/desktops`), and stops if anything is kept back. `apt upgrade` never removes a package, so an
+update that conflicts with an old one stays behind and needs a fix in the new release, usually a transitional
+package. To see the problems before cutting, compare with today's Debian testing:
+
+    release/aptly.sh python3 /release/upgrade_check.py 26.12 debian < iso-packages.txt
+
+`iso-packages.txt` is `live/filesystem.packages` from the ISO. The simulation covers dependencies on amd64 only,
+maintainer scripts and the running desktop still need a real upgrade in a VM.
 
 ## First-time setup on ari
 
     docker build -t taoci-aptly ~/taoci-infra/release
-    ~/taoci-infra/release/cut-release.sh --alias 26.12
+    ~/taoci-infra/release/cut-release.sh 26.12
+    ~/taoci-infra/release/promote-release.sh 26.12

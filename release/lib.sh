@@ -66,3 +66,19 @@ stage_for_signing() {
   mv "$SIGN_STAGE" "$SIGN_STAGE.old" 2>/dev/null || true; mv "$tmp" "$SIGN_STAGE"; rm -rf "$SIGN_STAGE.old"
   log "staged for signing: $(tr '\n' ' ' < "$SIGN_STAGE/SUITES")"
 }
+
+# publish_release SUITE V: publish the snapshots of release V as SUITE, with SUITE-updates and SUITE-security from
+# V's repos. SUITE is V itself, or the alias.
+publish_release() {
+  snaps="main-$2"; for c in $COMPONENTS; do [ "$c" = main ] || snaps="$snaps deb-$c-$2"; done
+  ap publish snapshot -skip-signing -acquire-by-hash -component="$(comps_csv)" -architectures="$ARCHS" \
+    -distribution="$1" -suite="$1" -codename="$2" -origin=Taoci -label="Taoci GNU/Linux" $snaps "$EP" | tail -1
+  for o in updates security; do
+    repos=""; for c in $COMPONENTS; do
+      has repo "$o-$2-$c" || ap repo create -component "$c" "$o-$2-$c" >/dev/null
+      repos="$repos $o-$2-$c"
+    done
+    ap publish repo -skip-signing -acquire-by-hash -component="$(comps_csv)" -architectures="$ARCHS" \
+      -distribution="$1-$o" -suite="$1-$o" -codename="$2-$o" -origin=Taoci -label="Taoci GNU/Linux" $repos "$EP" | tail -1
+  done
+}
