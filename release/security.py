@@ -8,8 +8,18 @@ that has a CVE marked resolved in Debian testing at a version newer than the rel
 current testing mirror when the mirror has reached the fixed version.
 
   security.py tracker.json SUITE Packages [Packages ...]
+
+With --owned it instead reports the CVEs that are open in packages Taoci changed (a version that carries
+"taoci"), and refresh.sh takes no part in it. Debian's fixed version does not always replace those: apt sorts
+1.2-3+deb14u1 below our 1.2-3+taoci1. So each CVE is compared with the Debian version ours was made from.
+FILE lists what a +taociN version already fixed itself, one "<source> <CVE> <our version>" per line.
+
+  security.py --owned [--fixed FILE] tracker.json SUITE Packages [Packages ...]
+
+One line per CVE: "<source> <our version> <CVE> <urgency> <Debian version with the fix, or none>"
 """
 import json
+import re
 import subprocess
 import sys
 
@@ -49,11 +59,54 @@ def release_sources(paths):
     return have
 
 
+def owned_report(data, suite, have, fixed_here):
+    """CVEs open in the sources of `have` whose version carries "taoci", as printable lines."""
+    lines = []
+    for src, ver in sorted(have.items()):
+        if "taoci" not in ver:
+            continue
+        base = re.sub(r"\+?taoci\d*$", "", ver)
+        name = src if src in data else src.removesuffix("-taoci")     # our kernel's source is linux-taoci
+        if name not in data:
+            print(f"security.py: {src} {ver}: not in Debian's tracker, watch its upstream", file=sys.stderr)
+            continue
+        for cve, info in sorted(data[name].items()):
+            rel = info.get("releases", {}).get(suite, {})
+            done = fixed_here.get((src, cve))
+            if rel.get("urgency") == "unimportant" or (done and not newer(done, ver)):
+                continue
+            if rel.get("status") == "resolved":
+                fix = tracker_version(rel.get("fixed_version") or "0")
+                if fix is None or fix == "0" or not newer(fix, base):
+                    continue
+            elif rel.get("status") == "open":        # unfixed in testing; unstable may have the fix to take over
+                sid = info["releases"].get("sid", {})
+                fix = sid.get("fixed_version") if sid.get("status") == "resolved" else None
+            else:
+                continue
+            lines.append(f"{src} {ver} {cve} {rel.get('urgency') or 'unknown'} {fix or 'none'}".replace("not yet assigned", "unassigned"))
+    return lines
+
+
 def main():
-    tracker, suite, *packages = sys.argv[1:]
+    args = sys.argv[1:]
+    owned = args[:1] == ["--owned"]
+    fixed_here = {}
+    if owned:
+        args = args[1:]
+        if args[:1] == ["--fixed"]:
+            with open(args[1]) as f:
+                rows = [l.split() for l in f if l.strip() and not l.startswith("#")]
+            fixed_here = {(src, cve): ver for src, cve, ver in rows}
+            args = args[2:]
+    tracker, suite, *packages = args
     with open(tracker) as f:
         data = json.load(f)
     have = release_sources(packages)
+    if owned:
+        for line in owned_report(data, suite, have, fixed_here):
+            print(line)
+        return
     for src, cves in sorted(data.items()):
         if src not in have:
             continue

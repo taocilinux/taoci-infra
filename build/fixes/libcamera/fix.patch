@@ -1,0 +1,32 @@
+Debian-Version: 0.7.2-1
+Only-Packages: libcamera0.7
+
+`apt upgrade` does not break a Recommends that is satisfied now. The old library libcamera0.7 stays installed next
+to libcamera0.8 and recommends libcamera-ipa at exactly its own version, so an upgrade from Taoci 26.12 keeps
+libcamera-ipa back, and GNOME with it. This is the version in 26.12 without that Recommends. Only the library is
+taken from the build, 0.8 replaces the other packages.
+
+--- a/debian/changelog
++++ b/debian/changelog
+@@ -1,3 +1,11 @@
++libcamera (0.7.2-1+taoci1) forky; urgency=medium
++
++  * libcamera0.7: drop Recommends on libcamera-ipa (= 0.7.2-1). It kept the
++    old libcamera-ipa in place, and an upgrade from the previous release
++    stopped there.
++
++ -- Taoci GNU/Linux <packages@taocilinux.org>  Thu, 24 Dec 2026 00:30:00 +0000
++
+ libcamera (0.7.2-1) unstable; urgency=medium
+ 
+   * New upstream version 0.7.2
+--- a/debian/control
++++ b/debian/control
+@@ -82,7 +82,6 @@
+ Multi-Arch: same
+ Depends: ${misc:Depends},
+          ${shlibs:Depends}
+-Recommends: libcamera-ipa (= ${binary:Version})
+ Pre-Depends: ${misc:Pre-Depends}
+ Breaks: libcamera0 (<< 0.0.3-1~)
+ Replaces: libcamera0 (<< 0.0.3-1~)
