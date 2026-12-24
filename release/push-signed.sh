@@ -56,9 +56,21 @@ rclone copy "$pub/taoci-archive-keyring.gpg" "$dst/" --checksum -q
 # InRelease. apt reads by-hash and never noticed, debootstrap and mirrors would get a hash mismatch.
 nocache="Cache-Control: no-cache"
 # InRelease last within each suite, so a client never sees a signature for indexes that are not there yet.
-rclone sync "$pub/dists" "$dst/dists" --checksum --header-upload "$nocache" --fast-list $ex --exclude "*/InRelease" --exclude "*/Release.gpg" -q
+rclone sync "$pub/dists" "$dst/dists" --checksum --header-upload "$nocache" --fast-list $ex --exclude index.html --exclude "*/InRelease" --exclude "*/Release.gpg" -q
 for s in $signed; do
   rclone copy "$pub/dists/$s" "$dst/dists/$s" --checksum --header-upload "$nocache" --include "/InRelease" --include "/Release.gpg" -q
 done
-[ -z "$pending" ] && rclone sync "$pub/pool" "$dst/pool" --size-only --fast-list -q
+[ -z "$pending" ] && rclone sync "$pub/pool" "$dst/pool" --size-only --fast-list --exclude index.html -q
+# Folder pages, so the release can be browsed. R2 lists no folders by itself. Only when every suite is signed, so the
+# pages match what is online. The marker is gone while an upload is due, so a failed one is tried again.
+if [ -z "$pending" ]; then
+  pages="$APTLY_ROOT/pages"
+  mkdir -p "$pages"
+  n=$(python3 "$HOME/iso/web/mkindex.py" taoci "$pub" "$HOME/iso/web/assets" "$pages") || n=failed
+  case "$n" in 0) ;; failed) log "push-signed: folder pages failed" ;; *) rm -f "$APTLY_ROOT/pages.uploaded" ;; esac
+  if [ "$n" != failed ] && [ ! -e "$APTLY_ROOT/pages.uploaded" ]; then
+    rclone sync "$pages" "$dst" --checksum --header-upload "$nocache" --fast-list --transfers 32 --include index.html --include /listing.css -q &&
+      touch "$APTLY_ROOT/pages.uploaded" && log "push-signed: $n folder page(s) changed"
+  fi
+fi
 log "push-signed: uploaded$signed${pending:+ (waiting for CI:$pending)}"
