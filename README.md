@@ -19,6 +19,7 @@ whose `site.css` and logos style the listing pages.
 | `repo/mirror-local.sh` | Copies a signed APT tree into `/srv/mirrors/au-repo`, the secondary mirror https://au.repo.taocilinux.org (`/apt` from sync-apt.sh, `/taoci` from push-signed.sh). Root setup: `sudo bash ~/iso/setup-au-repo-root.sh` |
 | `repo/ddns.sh` | Keeps `iso.taocilinux.org` on the current home IP |
 | `release/` | Taoci release snapshots with aptly: `cut-release.sh`, `promote-release.sh`, daily `refresh.sh` (security, updates), hourly `push-signed.sh` to R2 `/taoci`. See [release/RELEASES.md](release/RELEASES.md) |
+| `build/` | By hand: rebuilds and patches Debian packages for a release, amd64 and arm64. See [build/README.md](build/README.md) |
 | `crontab.txt` | ari's crontab, installed by `deploy.sh` |
 | `cloudflare.md` | Cloudflare settings that live outside this repo |
 
