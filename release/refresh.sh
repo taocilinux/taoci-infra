@@ -6,8 +6,17 @@
 #     cannot install from the release's own suites (it needs newer libraries) is held back and logged. Once
 #     Debian publishes <testing>-security, everything in it is added too.
 #   -updates: Taoci's own packages (kernel, taoci-base, Glaze, extras) newer than the release's.
+# Without an argument: the release installed systems follow (the alias) and TAOCI_RELEASE. They differ between
+# cutting a release and promoting it, and both need their fixes then.
+if [ $# = 0 ]; then
+  . "$(cd "$(dirname "$0")" && pwd)/release.env"
+  now=$(sed -n 's/^Codename: //p' "$APTLY_ROOT/public/dists/$TAOCI_ALIAS/Release" 2>/dev/null)
+  rc=0
+  for v in $(printf '%s\n' "$now" "$TAOCI_RELEASE" | sort -u); do "$0" "$v" || rc=1; done
+  exit $rc
+fi
 . "$(cd "$(dirname "$0")" && pwd)/lib.sh"
-V=${1:-$TAOCI_RELEASE}
+V=$1
 has snapshot "main-$V" || { echo "release $V not cut (cut-release.sh)" >&2; exit 1; }
 cd "$HERE"; docker build -q -t taoci-aptly . >/dev/null
 W="$APTLY_ROOT/work"
