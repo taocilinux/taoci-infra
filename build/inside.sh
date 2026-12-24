@@ -45,7 +45,8 @@ APT::Update::Error-Mode "any";
 CONF
   dapt "$1" apt-get -qq update || { rm -rf "$1"; die "cannot read the source index of $2 $3"; }
 }
-has_version() { dapt "$1" apt-cache showsrc --only-source "$2" 2>/dev/null | grep -qxF "Version: $3"; }
+# grep without -q: it stops reading at the first hit, and pipefail would then report the cut-off apt-cache as a failure.
+has_version() { dapt "$1" apt-cache showsrc --only-source "$2" 2>/dev/null | grep -xF "Version: $3" >/dev/null; }
 
 # Download SRC VER from Debian into DEST. Tried in turn: testing today, testing on the day the release was cut, and
 # unstable (or testing-security) at the moment snapshot.debian.org first saw that version, for what testing has
@@ -95,7 +96,7 @@ check_suffix() { # SRC VER
       { head -40 /tmp/diff; die "$1 is changed but still has Debian's version $2: add a changelog entry with $2+taoci1"; }
     rm -f /work/source/*; mv /ref/*.dsc /ref/*.tar.* /work/source/
     echo "unchanged, building Debian's own source package"
-  elif for d in /debian/*/; do dapt "${d%/}" apt-cache showsrc --only-source "$1" 2>/dev/null; done | grep -q ^Package:; then
+  elif for d in /debian/*/; do dapt "${d%/}" apt-cache showsrc --only-source "$1" 2>/dev/null; done | grep ^Package: >/dev/null; then
     die "Debian has $1 but not version $2: a changed Debian package is versioned <Debian version>+taociN"
   else echo "Debian has no source package $1, building it as Taoci's own"; fi
 }
@@ -109,6 +110,8 @@ APT::Keep-Downloaded-Packages "true";
 Dpkg::Use-Pty "0";
 APT::Sandbox::User "root";
 CONF
+  # No fsync per file: the container is thrown away, and on the build host's disk it takes most of the time.
+  echo force-unsafe-io > /etc/dpkg/dpkg.cfg.d/unsafe-io
 }
 install_build_deps() {
   apt-get -y -qq dist-upgrade
@@ -135,6 +138,8 @@ prepare)
   apt_offline_cache; apt-get -qq update
   if [ -d /tree ]; then
     cp -a /tree /tmp/tree; chown -R root:root /tmp/tree
+    # The same checkout gives the same source package everywhere, whatever the local file times are.
+    find /tmp/tree -exec touch -h -d "@$(dpkg-parsechangelog -l /tmp/tree/debian/changelog -S Timestamp)" {} +
     log "source package $SRC $VER"
     (cd /work/source && dpkg-source -i -I -b /tmp/tree)
   fi
