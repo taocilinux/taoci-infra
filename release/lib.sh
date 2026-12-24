@@ -16,6 +16,11 @@ drop_stale_sigs() {
 # aptly.sh runs docker with -i: without </dev/null each call would eat the rest of a `while read` loop's input,
 # so only the first security fix (or Taoci package) of each run was ever checked in.
 ap() { "$HERE/aptly.sh" aptly -config=/etc/aptly.conf "$@" </dev/null; }
+# The last line of what an aptly command prints, or all of it when it fails. (`ap ... | tail -1` hides the failure.)
+ap1() {
+  out=$(ap "$@" 2>&1) || { printf '%s\n' "$out" >&2; return 1; }
+  printf '%s\n' "$out" | tail -1
+}
 ax() { "$HERE/aptly.sh" "$@" </dev/null; }   # any command in the aptly container
 mkdir -p "$APTLY_ROOT/work" "$APTLY_ROOT/home"
 # One release job at a time (cut, refresh, push). LOCK_NOWAIT=1: leave quietly when another one runs.
@@ -26,6 +31,9 @@ EP=filesystem:taoci:.                     # publish endpoint: $APTLY_ROOT/public
 comps_csv() { echo "$COMPONENTS" | tr ' ' ','; }
 has() { ap "$1" show "$2" >/dev/null 2>&1; }   # has mirror|repo|snapshot NAME
 published() { ap publish list -raw 2>/dev/null | grep -q " $1$"; }
+release_published() {   # V: all three suites are in the public tree
+  for s in "$1" "$1-updates" "$1-security"; do [ -f "$APTLY_ROOT/public/dists/$s/Release" ] || return 1; done
+}
 
 # Debian mirrors, one per component (aptly snapshots carry no component, so each is published as its own).
 update_mirrors() {
@@ -56,7 +64,9 @@ stage_for_signing() {
   [ -f "$key" ] || { log "no staging key $key"; exit 1; }
   tmp=$(mktemp -d "$SIGN_STAGE.new.XXXXXX"); suites=""
   for d in "$APTLY_ROOT"/public/dists/*/; do
-    s=$(basename "$d"); mkdir -p "$tmp/$s"; cp "$d/Release" "$tmp/$s/Release"
+    # a cut that failed halfway leaves a folder without a Release; it must not stop the other suites' updates
+    s=$(basename "$d"); [ -f "$d/Release" ] || { log "$s is not published, left out"; continue; }
+    mkdir -p "$tmp/$s"; cp "$d/Release" "$tmp/$s/Release"
     ssh-keygen -q -Y sign -f "$key" -n taoci-release "$tmp/$s/Release"   # writes Release.sig
     suites="$suites$s
 "
@@ -68,17 +78,20 @@ stage_for_signing() {
 }
 
 # publish_release SUITE V: publish the snapshots of release V as SUITE, with SUITE-updates and SUITE-security from
-# V's repos. SUITE is V itself, or the alias.
+# V's repos, replacing what is published under these names. SUITE is V itself, or the alias.
 publish_release() {
+  for s in "$1" "$1-updates" "$1-security"; do
+    ! published "$s" || ap1 publish drop -skip-cleanup "$s" "$EP" || return 1
+  done
   snaps="main-$2"; for c in $COMPONENTS; do [ "$c" = main ] || snaps="$snaps deb-$c-$2"; done
-  ap publish snapshot -skip-signing -acquire-by-hash -component="$(comps_csv)" -architectures="$ARCHS" \
-    -distribution="$1" -suite="$1" -codename="$2" -origin=Taoci -label="Taoci GNU/Linux" $snaps "$EP" | tail -1
+  ap1 publish snapshot -skip-signing -acquire-by-hash -component="$(comps_csv)" -architectures="$ARCHS" \
+    -distribution="$1" -suite="$1" -codename="$2" -origin=Taoci -label="Taoci GNU/Linux" $snaps "$EP" || return 1
   for o in updates security; do
     repos=""; for c in $COMPONENTS; do
-      has repo "$o-$2-$c" || ap repo create -component "$c" "$o-$2-$c" >/dev/null
+      has repo "$o-$2-$c" || ap1 repo create -component "$c" "$o-$2-$c" >/dev/null || return 1
       repos="$repos $o-$2-$c"
     done
-    ap publish repo -skip-signing -acquire-by-hash -component="$(comps_csv)" -architectures="$ARCHS" \
-      -distribution="$1-$o" -suite="$1-$o" -codename="$2-$o" -origin=Taoci -label="Taoci GNU/Linux" $repos "$EP" | tail -1
+    ap1 publish repo -skip-signing -acquire-by-hash -component="$(comps_csv)" -architectures="$ARCHS" \
+      -distribution="$1-$o" -suite="$1-$o" -codename="$2-$o" -origin=Taoci -label="Taoci GNU/Linux" $repos "$EP" || return 1
   done
 }

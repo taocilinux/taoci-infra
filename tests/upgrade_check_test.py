@@ -82,6 +82,13 @@ class UpgradeCheck(unittest.TestCase):
         r = check(self.root, ["app"])
         self.assertIn("0 upgraded", r.stdout, r.stderr)
 
+    def test_missing_release_is_an_error_and_not_a_pass(self):
+        publish(self.root, "1", pkg("app", "1"))
+        publish(self.root, "2-updates", pkg("app", "2"))
+        r = check(self.root, ["app"])
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("release 2 is not published", r.stderr)
+
     def test_unknown_names_are_listed_and_empty_input_is_an_error(self):
         publish(self.root, "1", pkg("app", "1"))
         publish(self.root, "2", pkg("app", "2"))

@@ -77,10 +77,11 @@ Releases are named `YY.MM`. To cut `27.06`:
 
 `promote-release.sh` first simulates that upgrade for the ISO's packages and for each desktop the installer
 offers (`release/desktops`), and stops if anything is kept back. `apt upgrade` never removes a package, so an
-update that conflicts with an old one stays behind and needs a fix in the new release, usually a transitional
-package. To see the problems before cutting, compare with today's Debian testing:
+update that conflicts with an old one stays behind and needs a patched build. Put its `.deb` files in
+`$APTLY_ROOT/fixes` before cutting, they go into the release unless Debian has a newer version by then. To see
+the problems before cutting, compare with today's Debian testing and those fixes:
 
-    release/aptly.sh python3 /release/upgrade_check.py 26.12 debian < iso-packages.txt
+    release/aptly.sh python3 /release/upgrade_check.py 26.12 debian --debs /aptly/fixes < iso-packages.txt
 
 `iso-packages.txt` is `live/filesystem.packages` from the ISO. The simulation covers dependencies on amd64 only,
 maintainer scripts and the running desktop still need a real upgrade in a VM.

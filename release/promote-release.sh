@@ -7,7 +7,7 @@
 . "$(cd "$(dirname "$0")" && pwd)/lib.sh"
 check=0; [ "${1:-}" = --check ] && { check=1; shift; }
 V=${1:?usage: promote-release.sh [--check] <version>}
-has snapshot "main-$V" || { echo "release $V not cut (cut-release.sh)" >&2; exit 1; }
+release_published "$V" || { echo "release $V is not published (cut-release.sh)" >&2; exit 1; }
 cd "$HERE"; docker build -q -t taoci-aptly . >/dev/null
 W="$APTLY_ROOT/work"
 old=$(sed -n 's/^Codename: //p' "$APTLY_ROOT/public/dists/$TAOCI_ALIAS/Release" 2>/dev/null || true)
@@ -33,9 +33,10 @@ if [ -n "$old" ]; then
 fi
 [ "$check" = 0 ] || exit 0
 
-for s in "$TAOCI_ALIAS" "$TAOCI_ALIAS-updates" "$TAOCI_ALIAS-security"; do
-  published "$s" && ap publish drop -skip-cleanup "$s" "$EP" | tail -1
-done
-publish_release "$TAOCI_ALIAS" "$V"
+if ! publish_release "$TAOCI_ALIAS" "$V"; then
+  log "could not publish $V as $TAOCI_ALIAS${old:+, putting $old back}"
+  [ -z "$old" ] || publish_release "$TAOCI_ALIAS" "$old"
+  exit 1
+fi
 stage_for_signing
 log "$TAOCI_ALIAS is now $V; systems get it with apt upgrade once push-signed.sh has uploaded it"

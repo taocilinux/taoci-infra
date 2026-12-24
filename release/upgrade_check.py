@@ -24,6 +24,9 @@ DROP = ("Filename:", "Size:", "MD5sum:", "SHA1:", "SHA256:", "Description-md5:")
 
 
 def release_sources(version, arch):
+    if not os.path.isfile(f"{PUBLIC}/dists/{version}/Release"):
+        print(f"upgrade-check: release {version} is not published in {PUBLIC}", file=sys.stderr)
+        sys.exit(2)
     return [f"deb [trusted=yes arch={arch}] file:{PUBLIC} {s} {COMPONENTS}"
             for s in (version, f"{version}-updates", f"{version}-security")
             if os.path.isfile(f"{PUBLIC}/dists/{s}/Release")]
