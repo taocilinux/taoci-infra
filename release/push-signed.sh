@@ -41,9 +41,10 @@ if [ -d "$MIRROR_ROOT" ] && [ -w "$MIRROR_ROOT" ]; then
 fi
 
 set -a; . "$HOME/.r2-taoci"; set +a
+# NO_HEAD: after each upload rclone 1.60 asks for the new version by its id, R2 answers 501, and a good upload counted as failed.
 export RCLONE_CONFIG_R2_TYPE=s3 RCLONE_CONFIG_R2_PROVIDER=Cloudflare \
   RCLONE_CONFIG_R2_ACCESS_KEY_ID="$AWS_ACCESS_KEY_ID" RCLONE_CONFIG_R2_SECRET_ACCESS_KEY="$AWS_SECRET_ACCESS_KEY" \
-  RCLONE_CONFIG_R2_ENDPOINT="$R2_ENDPOINT" RCLONE_CONFIG_R2_NO_CHECK_BUCKET=true
+  RCLONE_CONFIG_R2_ENDPOINT="$R2_ENDPOINT" RCLONE_CONFIG_R2_NO_CHECK_BUCKET=true RCLONE_CONFIG_R2_NO_HEAD=true
 dst="r2:$R2_BUCKET/$R2_PATH"
 ex=""; for s in $pending; do ex="$ex --exclude /$s/**"; done
 # Packages first, then the indexes that point at them; old packages go only when every suite is signed.
