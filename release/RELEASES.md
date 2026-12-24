@@ -63,8 +63,10 @@ Unattended-upgrades on installed systems takes `*-security` and `*-updates` from
 Releases are named `YY.MM`. To cut `27.06`:
 
 1. In taocilinux/taoci-gnu-linux: set `VERSION_ID=27.06` (and `PRETTY_NAME`, `VERSION`) in taoci-base's
-   `usr/lib/os-release`, the suites in `etc/apt/sources.list.d/taoci.sources`, bump taoci-base to
-   `27.06-1`. Merge, and let taoci-apt CI publish that taoci-base (so it is in the Taoci repo).
+   `usr/lib/os-release` and bump taoci-base to `27.06-1`. The suites stay `current*`. Merge, and let taoci-apt
+   CI publish that taoci-base (so it is in the Taoci repo). `refresh.sh` keeps it out of `26.12-updates`. From
+   here until step 5, 26.12 gets no more taoci-base fixes, and the daily version check in taoci-gnu-linux fails
+   after two days because `current` is still on 26.12.
 2. On ari: `~/taoci-infra/release/cut-release.sh 27.06`. This freezes Debian testing and the Taoci repo and
    publishes `27.06` with empty `27.06-updates` and `27.06-security`. Nobody gets it yet.
 3. Set `TAOCI_RELEASE=27.06` in `release/release.env` (merge to main) so the daily refresh works on it.
@@ -73,7 +75,8 @@ Releases are named `YY.MM`. To cut `27.06`:
 4. Wait for the next taoci-apt CI run and `push-signed.sh` (within the hour; `~/taoci-release.log`), then
    build the ISO, which is built from the release it ships, and test it.
 5. `~/taoci-infra/release/promote-release.sh 27.06` moves `current*` to it. Every installed system gets the
-   release with its next `apt upgrade`, so this is the point of no return.
+   release with its next `apt upgrade`, so this is the point of no return. Unattended security updates stop on a
+   system until its user has run that `apt upgrade`, because they only take the release that is installed.
 
 `promote-release.sh` first simulates that upgrade for the ISO's packages and for each desktop the installer
 offers (`release/desktops`), and stops if anything is kept back. `apt upgrade` never removes a package, so an

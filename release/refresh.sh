@@ -30,6 +30,11 @@ ap repo search -format='{{.Package}} {{.Version}} {{.Architecture}}' taoci 'Name
 ap snapshot search -format='{{.Package}} {{.Version}} {{.Architecture}}' "taoci-$V" 'Name' > "$W/taoci-rel.txt" 2>/dev/null || true
 n=0
 while read -r p v a; do
+  # taoci-base carries the release number (os-release). The one of the next release is published before that release
+  # is cut, and this release must not turn into it.
+  if [ "$p" = taoci-base ] && dpkg --compare-versions "${v%-*}" gt "$V"; then
+    log "updates: taoci-base $v belongs to a later release, not for $V"; continue
+  fi
   old=$(awk -v p="$p" -v a="$a" '$1==p && $3==a {print $2}' "$W/taoci-rel.txt" | head -1)
   if [ -z "$old" ] || dpkg --compare-versions "$v" gt "$old"; then
     ap repo copy taoci "updates-$V-main" "Name (= $p), Version (= $v), \$Architecture (= $a)" >/dev/null && n=$((n+1))
