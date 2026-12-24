@@ -1,0 +1,8 @@
+# Desktops of the installer's Desktop page and the packages it installs for each
+# (taoci-gnu-linux: usr/lib/taoci/desktop-install). promote-release.sh tests the upgrade of each.
+kde kde-plasma-desktop sddm
+gnome gnome-core gdm3
+xfce xfce4 xfce4-terminal lightdm lightdm-gtk-greeter
+cinnamon cinnamon-core lightdm lightdm-gtk-greeter
+mate mate-desktop-environment-core lightdm lightdm-gtk-greeter
+lxqt lxqt-core sddm

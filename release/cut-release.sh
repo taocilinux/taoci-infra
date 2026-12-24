@@ -1,47 +1,39 @@
 #!/bin/sh
 # Cut a Taoci release: freeze today's Debian testing plus Taoci's packages as release <version>
-# and publish suites <version>, <version>-updates, <version>-security (and the alias, see --alias).
-#   release/cut-release.sh 26.12            publish 26.12 (the alias stays where it is)
-#   release/cut-release.sh --alias 26.12    publish 26.12 and point the alias (current*) at it
+# and publish suites <version>, <version>-updates, <version>-security. Installed systems follow the alias
+# (current*), which stays where it is: promote-release.sh moves it.
+#   release/cut-release.sh 26.12
 # Publishing happens on ari in $APTLY_ROOT/public, unsigned; push-signed.sh uploads each suite to R2 once
 # taoci-apt CI has signed its Release. See RELEASES.md.
 . "$(cd "$(dirname "$0")" && pwd)/lib.sh"
-alias=0; [ "${1:-}" = --alias ] && { alias=1; shift; }
-V=${1:?usage: cut-release.sh [--alias] <version>}
+V=${1:?usage: cut-release.sh <version>}
 case "$V" in [0-9][0-9].[0-9][0-9]) ;; *) echo "version must look like 26.12" >&2; exit 2 ;; esac
-has snapshot "main-$V" && { echo "release $V already exists" >&2; exit 1; }
+release_published "$V" && { echo "release $V already exists" >&2; exit 1; }
 cd "$HERE"; docker build -q -t taoci-aptly . >/dev/null
 
-log "updating Debian $DEBIAN_SUITE mirrors and the Taoci repo"
-update_mirrors
-update_taoci_repo
+if has snapshot "main-$V"; then
+  log "snapshots for $V are there from an earlier try that was not published, publishing those"
+else
+  log "updating Debian $DEBIAN_SUITE mirrors and the Taoci repo"
+  update_mirrors
+  update_taoci_repo
 
-log "snapshots for $V"
-for c in $COMPONENTS; do ap snapshot create "deb-$c-$V" from mirror "deb-$c" | tail -1; done
-ap snapshot create "taoci-$V" from repo taoci | tail -1
-# Later snapshots win: Taoci's builds replace Debian's packages of the same name.
-ap snapshot merge "main-$V" "deb-main-$V" "taoci-$V" | tail -1
-snaps="main-$V"; for c in $COMPONENTS; do [ "$c" = main ] || snaps="$snaps deb-$c-$V"; done
-
-# publish SUITE CODENAME: the release snapshots, and empty -updates/-security repos for it.
-publish_release() {
-  ap publish snapshot -skip-signing -acquire-by-hash -component="$(comps_csv)" -architectures="$ARCHS" \
-    -distribution="$1" -suite="$1" -codename="$V" -origin=Taoci -label="Taoci GNU/Linux" $snaps "$EP" | tail -1
-  for o in updates security; do
-    repos=""; for c in $COMPONENTS; do
-      has repo "$o-$V-$c" || ap repo create -component "$c" "$o-$V-$c" >/dev/null
-      repos="$repos $o-$V-$c"
-    done
-    ap publish repo -skip-signing -acquire-by-hash -component="$(comps_csv)" -architectures="$ARCHS" \
-      -distribution="$1-$o" -suite="$1-$o" -codename="$V-$o" -origin=Taoci -label="Taoci GNU/Linux" $repos "$EP" | tail -1
-  done
-}
-publish_release "$V"
-if [ "$alias" = 1 ]; then
-  for s in "$TAOCI_ALIAS" "$TAOCI_ALIAS-updates" "$TAOCI_ALIAS-security"; do
-    published "$s" && ap publish drop -skip-cleanup "$s" "$EP" | tail -1
-  done
-  publish_release "$TAOCI_ALIAS"
+  log "snapshots for $V"
+  for c in $COMPONENTS; do ap1 snapshot create "deb-$c-$V" from mirror "deb-$c"; done
+  ap1 snapshot create "taoci-$V" from repo taoci
+  # Patched builds of Debian packages in $APTLY_ROOT/fixes: the higher version wins, so a newer Debian one ends the fix.
+  base="deb-main-$V"
+  if ls "$APTLY_ROOT"/fixes/*.deb >/dev/null 2>&1; then
+    ! has repo fixes || ap1 repo drop -force fixes
+    ap1 repo create -component main fixes >/dev/null
+    ap1 repo add fixes /aptly/fixes
+    ap1 snapshot create "fixes-$V" from repo fixes
+    ap1 snapshot merge -latest "fixed-$V" "$base" "fixes-$V"
+    base="fixed-$V"
+  fi
+  # Later snapshots win: Taoci's builds replace Debian's packages of the same name.
+  ap1 snapshot merge "main-$V" "$base" "taoci-$V"
 fi
+publish_release "$V" "$V"
 stage_for_signing
-log "release $V published unsigned; push-signed.sh uploads it once CI has signed it"
+log "release $V published unsigned; push-signed.sh uploads it once CI has signed it. Next: promote-release.sh $V"
