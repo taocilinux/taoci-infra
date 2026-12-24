@@ -65,13 +65,14 @@ done
 # Folder pages, so the release can be browsed. R2 lists no folders by itself. Only when every suite is signed, so the
 # pages match what is online. The marker is gone while an upload is due, so a failed one is tried again.
 if [ -z "$pending" ]; then
-  pages="$APTLY_ROOT/pages"
+  # on the SSD: 41,000 small files take an hour to compare on the external disk
+  pages="$HOME/repo/taoci-pages"
   mkdir -p "$pages"
   n=$(python3 "$HOME/iso/web/mkindex.py" taoci "$pub" "$HOME/iso/web/assets" "$pages") || n=failed
-  case "$n" in 0) ;; failed) log "push-signed: folder pages failed" ;; *) rm -f "$APTLY_ROOT/pages.uploaded" ;; esac
-  if [ "$n" != failed ] && [ ! -e "$APTLY_ROOT/pages.uploaded" ]; then
+  case "$n" in 0) ;; failed) log "push-signed: folder pages failed" ;; *) rm -f "$pages.uploaded" ;; esac
+  if [ "$n" != failed ] && [ ! -e "$pages.uploaded" ]; then
     rclone sync "$pages" "$dst" --checksum --header-upload "$nocache" --fast-list --transfers 32 --include index.html --include /listing.css -q &&
-      touch "$APTLY_ROOT/pages.uploaded" && log "push-signed: $n folder page(s) changed"
+      touch "$pages.uploaded" && log "push-signed: $n folder page(s) changed"
   fi
 fi
 log "push-signed: uploaded$signed${pending:+ (waiting for CI:$pending)}"
