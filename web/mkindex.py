@@ -105,20 +105,31 @@ def iso_intro(root):
     isos = sorted(f for f in os.listdir(latest) if f.endswith(".iso"))
     if not isos:
         return ""
+    # the full image is the main download, the light one is offered below it
+    isos.sort(key=lambda f: f.endswith("-light.iso"))
     iso = isos[0]
     build = os.readlink(latest) if os.path.islink(latest) else "latest"
-    st = os.stat(os.path.join(latest, iso))
-    sha = ""
+    sha = {}
     sums = os.path.join(latest, "SHA256SUMS")
     if os.path.exists(sums):
         for line in open(sums):
-            if line.strip().endswith(iso):
-                sha = line.split()[0]
+            digest, _, name = line.strip().partition(" ")
+            sha[name.strip(" *")] = digest
+
+    def row(f, cls, label):
+        n = os.stat(os.path.join(latest, f)).st_size
+        return (f'<p><a class="{cls}" href="latest/{esc(f)}">{label}</a> <span class="note">{esc(f)}, {size(n)}, x86_64</span></p>\n'
+                f'<p class="note">SHA-256: <span class="hash">{esc(sha.get(f, ""))}</span></p>')
+
+    downloads = row(iso, "btn", "Download ISO")
+    for f in isos[1:]:
+        downloads += ('\n' + row(f, "btn", "Download light ISO") +
+                      '\n<p class="note">The light image has the same desktop, Taoci apps and Firefox. LibreOffice, GIMP, Inkscape, '
+                      'Thunderbird, VLC, KeePassXC and Transmission are left out, and you can install them later.</p>')
     return f"""<p class="lead">Live and install images of Taoci GNU/Linux, built every night from the beta branch. Older builds are kept for a few days.</p>
 <section class="dl">
 <h2>Latest build: {esc(build)}</h2>
-<p><a class="btn" href="latest/{esc(iso)}">Download ISO</a> <span class="note">{esc(iso)}, {size(st.st_size)}, x86_64</span></p>
-<p class="note">SHA-256: <span class="hash">{esc(sha)}</span></p>
+{downloads}
 <p class="note">Check the download, then write it to a USB stick (replace <code>/dev/sdX</code>; this erases it):</p>
 <pre>sha256sum -c SHA256SUMS --ignore-missing
 sudo dd if={esc(iso)} of=/dev/sdX bs=4M status=progress oflag=sync</pre>
