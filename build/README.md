@@ -27,7 +27,8 @@ Put upstream changes in `debian/patches` and add a changelog entry with the Debi
 builder compares each source with Debian's and refuses a changed one without that suffix.
 
 `fixes/<source>/fix.patch` holds a change the next release needs. Its header names the Debian version and says why.
-The built packages go to `$APTLY_ROOT/fixes` before the cut, see [RELEASES.md](../release/RELEASES.md). Delete the
+With `Suite: release` it is built against the current release and published through taoci-apt, because users need it
+before they upgrade. The built packages go to `$APTLY_ROOT/fixes` before the cut, see [RELEASES.md](../release/RELEASES.md). Delete the
 folder once Debian has the change.
 
 ## When Debian publishes a newer version
