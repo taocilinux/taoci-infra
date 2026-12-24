@@ -1,7 +1,7 @@
 #!/bin/bash
 # Nightly: build taocilinux/taoci-gnu-linux (branch beta, the default) and publish to iso.taocilinux.org.
 # Skips when the branch has not changed since the last published build, or when
-# another ISO build is running (shared docker volumes taoci-work/taoci-cargo).
+# another ISO build is running (they share the docker work volume).
 set -euo pipefail
 cd "$HOME/iso"
 mkdir -p logs
