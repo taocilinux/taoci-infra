@@ -3,10 +3,14 @@
 
     mkindex.py iso  /srv/iso          ASSETS_DIR
     mkindex.py repo /srv/mirrors/repo-r2 ASSETS_DIR
+    mkindex.py taoci APTLY_PUBLIC ASSETS_DIR OUT_DIR
 
 ASSETS_DIR holds site.css, taoci-logo-full.svg, taoci-logo-full-on-dark.svg,
 favicon.svg and stars.svg (copied from the taoci-site repo). They are copied to <root>/assets/.
 Every directory under root (not dotfiles, not assets/) gets an index.html.
+
+taoci: the pages of https://repo.taocilinux.org/taoci go to OUT_DIR, because aptly owns the tree they describe. There
+are over 40,000, so they share OUT_DIR/listing.css, and only pages that changed are written. It prints how many changed.
 """
 import html, os, shutil, string, sys, time
 
@@ -29,7 +33,7 @@ def esc(s):
     return html.escape(s, quote=True)
 
 
-def page(kind, rel, body):
+def page(kind, rel, body, css=None):
     up = "../" * len([p for p in rel.split("/") if p])
     host = "iso.taocilinux.org" if kind == "iso" else "repo.taocilinux.org"
     title = "ISO images" if kind == "iso" else "Package repository"
@@ -41,10 +45,13 @@ def page(kind, rel, body):
     heading = esc(parts[-1]) if parts else title
     cur = ' aria-current="page"'
     return TEMPLATE.substitute(
-        site_css=SITE_CSS.replace("url(assets/", f"url({up}assets/"), listing_css=LISTING_CSS, up=up, site=SITE, heading=heading,
+        site_css=css or SITE_CSS.replace("url(assets/", f"url({up}assets/"), listing_css="" if css else LISTING_CSS, up=up, site=SITE, heading=heading,
         crumbs=" / ".join(crumbs), body=body,
         iso_current=cur if kind == "iso" else "", repo_current=cur if kind == "repo" else "")
 
+
+# What the two package trees are, next to their names on the front page of repo.taocilinux.org.
+REPO_NOTES = {"apt": "packages built by Taoci", "taoci": "the complete release, used by installed systems"}
 
 # Staging folders other tools fetch by URL; kept off the public ISO page.
 HIDDEN = {"iso": {"extras", "kernel", "release-sign"}}
@@ -79,7 +86,12 @@ def listing(path, rel, kind=""):
         sz = size(st.st_size) if is_file else ""
         when = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(st.st_mtime))
         rows.append(f'<tr><td class="n"><a href="{href}"{cls}>{label}</a></td><td class="s">{sz}</td><td class="d">{when}</td></tr>')
-    if not entries:
+    if kind == "repo" and rel == "":
+        # /taoci is uploaded by release/push-signed.sh and never on disk here
+        rows = [r.replace("</a>", f'</a> <span class="note">{REPO_NOTES["apt"]}</span>') if 'href="apt/"' in r else r for r in rows]
+        rows.append(f'<tr><td class="n"><a href="taoci/" class="dir">taoci</a> <span class="note">{REPO_NOTES["taoci"]}</span></td>'
+                    '<td class="s"></td><td class="d"></td></tr>')
+    elif not entries:
         rows.append('<tr><td class="n note" colspan="3">Nothing here yet.</td></tr>')
     return ('<table class="files"><thead><tr><th>Name</th><th class="s">Size</th><th class="d">Modified</th></tr></thead><tbody>'
             + "".join(rows) + "</tbody></table>")
@@ -129,6 +141,39 @@ def repo_intro(root):
     return '<p class="lead">Packages for Taoci GNU/Linux.</p>'
 
 
+def write(path, text):
+    """Write text to path unless it is there already. True when the file changed."""
+    try:
+        with open(path) as fh:
+            if fh.read() == text:
+                return False
+    except FileNotFoundError:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".tmp", "w") as fh:
+        fh.write(text)
+    os.replace(path + ".tmp", path)
+    return True
+
+
+def taoci_pages(root, out):
+    changed = write(os.path.join(out, "listing.css"), SITE_CSS.replace("url(assets/", "url(../assets/") + LISTING_CSS)
+    seen = set()
+    for path, dirs, _files in os.walk(root, followlinks=False):
+        rel = os.path.relpath(path, root)
+        rel = "" if rel == "." else rel
+        dirs[:] = [d for d in dirs if not d.startswith(".")]
+        depth = len([p for p in rel.split("/") if p])
+        full = "taoci/" + rel if rel else "taoci"
+        css = f'@import url("{"../" * depth or "./"}listing.css");'
+        changed += write(os.path.join(out, rel, "index.html"), page("repo", full, listing(path, full), css))
+        seen.add(os.path.normpath(os.path.join(out, rel)))
+    for path, _dirs, _files in os.walk(out, topdown=False):
+        if os.path.normpath(path) not in seen:
+            shutil.rmtree(path)
+            changed += 1
+    print(changed)
+
+
 def main():
     global SITE_CSS
     kind, root, assets = sys.argv[1], os.path.abspath(sys.argv[2]), sys.argv[3]
@@ -136,6 +181,9 @@ def main():
     global LISTING_CSS, TEMPLATE
     LISTING_CSS = open(os.path.join(HERE, "listing.css")).read()
     TEMPLATE = string.Template(open(os.path.join(HERE, "template.html")).read())
+    if kind == "taoci":
+        taoci_pages(root, os.path.abspath(sys.argv[4]))
+        return
     os.makedirs(os.path.join(root, "assets"), exist_ok=True)
     for f in ASSET_FILES:
         shutil.copyfile(os.path.join(assets, f), os.path.join(root, "assets", f))

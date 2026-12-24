@@ -41,9 +41,10 @@ if [ -d "$MIRROR_ROOT" ] && [ -w "$MIRROR_ROOT" ]; then
 fi
 
 set -a; . "$HOME/.r2-taoci"; set +a
+# NO_HEAD: after each upload rclone 1.60 asks for the new version by its id, R2 answers 501, and a good upload counted as failed.
 export RCLONE_CONFIG_R2_TYPE=s3 RCLONE_CONFIG_R2_PROVIDER=Cloudflare \
   RCLONE_CONFIG_R2_ACCESS_KEY_ID="$AWS_ACCESS_KEY_ID" RCLONE_CONFIG_R2_SECRET_ACCESS_KEY="$AWS_SECRET_ACCESS_KEY" \
-  RCLONE_CONFIG_R2_ENDPOINT="$R2_ENDPOINT" RCLONE_CONFIG_R2_NO_CHECK_BUCKET=true
+  RCLONE_CONFIG_R2_ENDPOINT="$R2_ENDPOINT" RCLONE_CONFIG_R2_NO_CHECK_BUCKET=true RCLONE_CONFIG_R2_NO_HEAD=true
 dst="r2:$R2_BUCKET/$R2_PATH"
 ex=""; for s in $pending; do ex="$ex --exclude /$s/**"; done
 # Packages first, then the indexes that point at them; old packages go only when every suite is signed.
@@ -56,9 +57,22 @@ rclone copy "$pub/taoci-archive-keyring.gpg" "$dst/" --checksum -q
 # InRelease. apt reads by-hash and never noticed, debootstrap and mirrors would get a hash mismatch.
 nocache="Cache-Control: no-cache"
 # InRelease last within each suite, so a client never sees a signature for indexes that are not there yet.
-rclone sync "$pub/dists" "$dst/dists" --checksum --header-upload "$nocache" --fast-list $ex --exclude "*/InRelease" --exclude "*/Release.gpg" -q
+rclone sync "$pub/dists" "$dst/dists" --checksum --header-upload "$nocache" --fast-list $ex --exclude index.html --exclude "*/InRelease" --exclude "*/Release.gpg" -q
 for s in $signed; do
   rclone copy "$pub/dists/$s" "$dst/dists/$s" --checksum --header-upload "$nocache" --include "/InRelease" --include "/Release.gpg" -q
 done
-[ -z "$pending" ] && rclone sync "$pub/pool" "$dst/pool" --size-only --fast-list -q
+[ -z "$pending" ] && rclone sync "$pub/pool" "$dst/pool" --size-only --fast-list --exclude index.html -q
+# Folder pages, so the release can be browsed. R2 lists no folders by itself. Only when every suite is signed, so the
+# pages match what is online. The marker is gone while an upload is due, so a failed one is tried again.
+if [ -z "$pending" ]; then
+  # on the SSD: 41,000 small files take an hour to compare on the external disk
+  pages="$HOME/repo/taoci-pages"
+  mkdir -p "$pages"
+  n=$(python3 "$HOME/iso/web/mkindex.py" taoci "$pub" "$HOME/iso/web/assets" "$pages") || n=failed
+  case "$n" in 0) ;; failed) log "push-signed: folder pages failed" ;; *) rm -f "$pages.uploaded" ;; esac
+  if [ "$n" != failed ] && [ ! -e "$pages.uploaded" ]; then
+    rclone sync "$pages" "$dst" --checksum --header-upload "$nocache" --fast-list --transfers 32 --include index.html --include /listing.css -q &&
+      touch "$pages.uploaded" && log "push-signed: $n folder page(s) changed"
+  fi
+fi
 log "push-signed: uploaded$signed${pending:+ (waiting for CI:$pending)}"
