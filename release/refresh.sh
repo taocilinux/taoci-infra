@@ -50,7 +50,9 @@ log "security: $(wc -l < "$W/security-wanted.txt") source package(s) have newer 
 taken=0
 while read -r src fixed; do
   for c in $COMPONENTS; do
-    q="\$Source ($src), Version (>= $fixed)"
+    # The tracker gives source versions, and a binary can have its own: samba 2:4.25.4 builds libldb2 2:2.11.0+samba4.25.4.
+    # Asking for Version left those out, and samba was held back for weeks because its own libraries were missing.
+    q="\$Source ($src), \$SourceVersion (>= $fixed)"
     ap mirror search "deb-$c" "$q" >/dev/null 2>&1 || continue
     ap repo import "deb-$c" "security-$V-$c" "$q" >/dev/null && taken=$((taken+1)) && echo "  $src >= $fixed ($c)"
   done
@@ -82,14 +84,14 @@ while :; do
     exit 1
   fi
   # installable.sh passes the source (4th field) through: aptly prints "<no value>" for a package built from a
-  # source of the same name, and "name (version)" for a binNMU
+  # source of the same name and version, and "name (version)" when the source's version differs (a binNMU, libldb2)
   while read -r p v a src; do
+    case "$src" in *" ("*")") v=${src##*\(}; v=${v%\)};; esac
     src=${src%% *}; case "$src" in ""|"<no") src=$p;; esac
     echo "$src $v"
   done < "$W/security-held.txt" | sort -u | while read -r src v; do
     for c in $COMPONENTS; do
-      ap repo remove "security-$V-$c" "\$Source ($src), Version (= $v)" >/dev/null 2>&1 || true
-      ap repo remove "security-$V-$c" "Name (= $src), Version (= $v)" >/dev/null 2>&1 || true
+      ap repo remove "security-$V-$c" "\$Source ($src), \$SourceVersion (= $v)" >/dev/null 2>&1 || true
     done
     log "security: held back source $src $v and all its packages (pass $pass): some of them need packages that are not in $V"
   done
