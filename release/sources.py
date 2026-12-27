@@ -85,18 +85,22 @@ def files_of(para):
 
 
 def wanted_sources(paths):
-    """{(source, version)} of the binaries in these Packages files, with what is built into them"""
-    want = set()
+    """{(source, version)} of the binaries in these Packages files, with what is built into them, and {(binary, version)
+    named as built in: its source}. Built-Using has to name sources, but some packages name librust-libc-dev."""
+    want, inside, binaries = set(), set(), {}
     for path in paths:
         with open(path, encoding="utf-8", errors="replace") as f:
             for para in paragraphs(f.read()):
                 src, ver = field(para, "Source") or field(para, "Package"), field(para, "Version")
                 m = re.fullmatch(r"(\S+)\s+\((\S+)\)", src)
                 src, ver = m.groups() if m else (src, ver)
-                want.add((src, re.sub(r"~\d\d\.\d\d\+taoci\d+$", "", ver)))     # our rebuild of Debian's source (build/rebuild.sh)
+                source = src, re.sub(r"~\d\d\.\d\d\+taoci\d+$", "", ver)      # our rebuild of Debian's source (build/rebuild.sh)
+                want.add(source)
+                binaries[field(para, "Package"), field(para, "Version")] = source
                 for f_ in ("Built-Using", "Static-Built-Using"):
-                    want.update(re.findall(r"([a-z0-9][a-z0-9.+-]+)\s+\(=\s*([^)\s]+)\)", field(para, f_)))
-    return want
+                    inside.update(re.findall(r"([a-z0-9][a-z0-9.+-]+)\s+\(=\s*([^)\s]+)\)", field(para, f_)))
+    renamed = {t: binaries[t] for t in inside - want if t in binaries}
+    return want | {renamed.get(t, t) for t in inside}, renamed
 
 
 def debian_index(base):
@@ -126,7 +130,12 @@ def from_snapshot(src, ver):
     q = urllib.parse.quote
     with snapshot_slots:
         data = fetch(f"{SNAPSHOT}/mr/package/{q(src)}/{q(ver, safe='')}/srcfiles?fileinfo=1")
-    if data is None:
+    if data is None:                         # a binary in Built-Using that the release itself does not have any more
+        with snapshot_slots:
+            data = fetch(f"{SNAPSHOT}/mr/binary/{q(src)}/")
+        for b in json.loads(data or b"{}").get("result", []):
+            if b["binary_version"] == ver and (b["source"], b["version"]) != (src, ver):
+                return from_snapshot(b["source"], b["version"])
         return None
     for sha1, infos in json.loads(data).get("fileinfo", {}).items():
         for i in infos:
@@ -201,8 +210,10 @@ def collect(root, public, release):
              if os.path.exists(p := f"{public}/dists/{s}/{c}/binary-{a}/Packages")]
     if not paths:
         sys.exit(f"sources: release {release} is not published in {public}")
+    want, renamed = wanted_sources(paths)
     with db:
-        db.executemany("insert or ignore into wanted values(?,?,?)", ((release, *w) for w in wanted_sources(paths)))
+        db.executemany("insert or ignore into wanted values(?,?,?)", ((release, *w) for w in want))
+        db.executemany("delete from wanted where release = ? and name = ? and version = ?", ((release, *r) for r in renamed))
     todo = set(db.execute("""select name, version from wanted w where release = ? and not exists
       (select 1 from source s where s.name = w.name and s.version = w.version)""", (release,)))
     log(f"{release}: {len(todo)} source(s) to get")
