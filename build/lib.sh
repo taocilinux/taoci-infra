@@ -18,7 +18,7 @@ ensure_image() {
   case "$SUITE" in testing|[0-9][0-9].[0-9][0-9]) ;; *) die "--suite is testing or a Taoci release, not '$SUITE'" ;; esac
   IMAGE="${TAOCI_BUILD_IMAGE:-taoci-build}:$SUITE-$(cksum < "$HERE/Dockerfile" | cut -d' ' -f1)"
   command -v "$ENGINE" >/dev/null || die "$ENGINE is not installed"
-  [ "$ARCH" = amd64 ] || "$ENGINE" system status >/dev/null 2>&1 || die "start Apple's container service first: container system start"
+  [ "$(uname -s)" != Darwin ] || "$ENGINE" system status >/dev/null 2>&1 || die "start Apple's container service first: container system start"
   "$ENGINE" image inspect "$IMAGE" >/dev/null 2>&1 ||
     "$ENGINE" build -t "$IMAGE" --build-arg SUITE="$SUITE" --build-arg DEBIAN_SUITE="$DEBIAN_SUITE" -f "$HERE/Dockerfile" "$HERE/.."
 }
