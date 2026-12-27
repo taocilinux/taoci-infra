@@ -4,12 +4,13 @@
     mkindex.py iso  /srv/iso          ASSETS_DIR
     mkindex.py repo /srv/mirrors/repo-r2 ASSETS_DIR
     mkindex.py taoci APTLY_PUBLIC ASSETS_DIR OUT_DIR
+    mkindex.py source SOURCES_ROOT ASSETS_DIR OUT_DIR
 
 ASSETS_DIR holds site.css, taoci-logo-full.svg, taoci-logo-full-on-dark.svg,
 favicon.svg and stars.svg (copied from the taoci-site repo). They are copied to <root>/assets/.
 Every directory under root (not dotfiles, not assets/) gets an index.html.
 
-taoci: the pages of https://repo.taocilinux.org/taoci go to OUT_DIR, because aptly owns the tree they describe. There
+taoci, source: the pages of https://repo.taocilinux.org/taoci (or /source) go to OUT_DIR, because aptly owns the tree they describe. There
 are over 40,000, so they share OUT_DIR/listing.css, and only pages that changed are written. It prints how many changed.
 """
 import html, os, shutil, string, sys, time
@@ -61,7 +62,7 @@ def listing(path, rel, kind=""):
     rows = []
     entries = []
     for name in os.listdir(path):
-        if name.startswith(".") or name == "index.html" or (rel == "" and name in HIDDEN.get(kind, set()) | {"assets"}):
+        if name.startswith(".") or name in ("index.html", "state.db") or (rel == "" and name in HIDDEN.get(kind, set()) | {"assets"}):
             continue
         full = os.path.join(path, name)
         try:
@@ -155,7 +156,7 @@ def write(path, text):
     return True
 
 
-def taoci_pages(root, out):
+def tree_pages(name, root, out):
     changed = write(os.path.join(out, "listing.css"), SITE_CSS.replace("url(assets/", "url(../assets/") + LISTING_CSS)
     seen = set()
     for path, dirs, _files in os.walk(root, followlinks=False):
@@ -163,7 +164,7 @@ def taoci_pages(root, out):
         rel = "" if rel == "." else rel
         dirs[:] = [d for d in dirs if not d.startswith(".")]
         depth = len([p for p in rel.split("/") if p])
-        full = "taoci/" + rel if rel else "taoci"
+        full = f"{name}/{rel}" if rel else name
         css = f'@import url("{"../" * depth or "./"}listing.css");'
         changed += write(os.path.join(out, rel, "index.html"), page("repo", full, listing(path, full), css))
         seen.add(os.path.normpath(os.path.join(out, rel)))
@@ -181,8 +182,8 @@ def main():
     global LISTING_CSS, TEMPLATE
     LISTING_CSS = open(os.path.join(HERE, "listing.css")).read()
     TEMPLATE = string.Template(open(os.path.join(HERE, "template.html")).read())
-    if kind == "taoci":
-        taoci_pages(root, os.path.abspath(sys.argv[4]))
+    if kind in ("taoci", "source"):
+        tree_pages(kind, root, os.path.abspath(sys.argv[4]))
         return
     os.makedirs(os.path.join(root, "assets"), exist_ok=True)
     for f in ASSET_FILES:

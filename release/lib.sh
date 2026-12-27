@@ -63,7 +63,8 @@ stage_for_signing() {
   key=${TAOCI_STAGE_KEY:-$HOME/.taoci-stage-key}
   [ -f "$key" ] || { log "no staging key $key"; exit 1; }
   tmp=$(mktemp -d "$SIGN_STAGE.new.XXXXXX"); suites=""
-  for d in "$APTLY_ROOT"/public/dists/*/; do
+  for d in "$APTLY_ROOT"/public/dists/*/ "$SOURCES_ROOT"/dists/*/; do
+    [ -d "$d" ] || continue
     # a cut that failed halfway leaves a folder without a Release; it must not stop the other suites' updates
     s=$(basename "$d"); [ -f "$d/Release" ] || { log "$s is not published, left out"; continue; }
     mkdir -p "$tmp/$s"; cp "$d/Release" "$tmp/$s/Release"
