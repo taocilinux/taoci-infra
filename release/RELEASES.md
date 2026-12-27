@@ -51,6 +51,8 @@ versions migrate from unstable). So `refresh.sh`:
 - reads the Debian security tracker (`security-tracker.debian.org/tracker/data/json`) and, for each
   source package of the release with a CVE resolved in testing at a newer version (`security.py`), copies
   that source's binaries from today's testing into `<release>-security`;
+- brings along the packages listed in `companions.txt`, for a fix that needs one newer library that is not a security
+  fix itself, and holds back any fix that still cannot be installed on the release;
 - once Debian publishes `forky-security` (near the freeze), adds everything in it too;
 - copies Taoci packages newer than the release's into `<release>-updates`;
 - republishes those suites and stages them for signing.

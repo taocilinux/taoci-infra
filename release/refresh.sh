@@ -57,6 +57,16 @@ while read -r src fixed; do
     ap repo import "deb-$c" "security-$V-$c" "$q" >/dev/null && taken=$((taken+1)) && echo "  $src >= $fixed ($c)"
   done
 done < "$W/security-wanted.txt"
+# what companions.txt brings along with a source that has a fix
+while read -r src fixed; do
+  awk -v s="$src" '!/^#/ && $1 == s {print $2, $3}' "$HERE/companions.txt" | while read -r csrc cv; do
+    for c in $COMPONENTS; do
+      q="\$Source ($csrc), \$SourceVersion (= $cv)"
+      ap mirror search "deb-$c" "$q" >/dev/null 2>&1 || continue
+      ap repo import "deb-$c" "security-$V-$c" "$q" >/dev/null && log "security: $csrc $cv comes along with $src ($c)"
+    done
+  done
+done < "$W/security-wanted.txt"
 for c in $COMPONENTS; do
   has mirror "debsec-$c" && ap repo import "debsec-$c" "security-$V-$c" 'Name' >/dev/null 2>&1 || true
 done
