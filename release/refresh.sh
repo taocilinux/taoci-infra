@@ -42,31 +42,32 @@ while read -r p v a; do
 done < "$W/taoci-now.txt"
 log "updates: $n Taoci package(s) checked in"
 
+# by_source FILE COMMAND...: one aptly command for all the "<source> <relation> <version>" lines of FILE. Every aptly run
+# opens the database on the slow disk again: one run per source and component took four minutes a source.
+by_source() {
+  f=$1; shift
+  [ -s "$f" ] || return 0
+  while read -r src rel ver; do set -- "$@" "\$Source ($src), \$SourceVersion ($rel $ver)"; done < "$f"
+  ap "$@"
+}
 # --- -security from Debian testing, by the security tracker
 curl -fsSL --retry 3 -o "$W/tracker.json.new" https://security-tracker.debian.org/tracker/data/json && mv "$W/tracker.json.new" "$W/tracker.json"
 pk=""; for s in "$V" "$V-updates" "$V-security"; do for f in "$pub/$s"/*/binary-amd64/Packages; do [ -f "$f" ] && pk="$pk /aptly/public/dists/${f#"$pub/"}"; done; done
 ax python3 /release/security.py /aptly/work/tracker.json "$DEBIAN_SUITE" $pk > "$W/security-wanted.txt"
 log "security: $(wc -l < "$W/security-wanted.txt") source package(s) have newer fixes in $DEBIAN_SUITE"
-taken=0
-while read -r src fixed; do
-  for c in $COMPONENTS; do
-    # The tracker gives source versions, and a binary can have its own: samba 2:4.25.4 builds libldb2 2:2.11.0+samba4.25.4.
-    # Asking for Version left those out, and samba was held back for weeks because its own libraries were missing.
-    q="\$Source ($src), \$SourceVersion (>= $fixed)"
-    ap mirror search "deb-$c" "$q" >/dev/null 2>&1 || continue
-    ap repo import "deb-$c" "security-$V-$c" "$q" >/dev/null && taken=$((taken+1)) && echo "  $src >= $fixed ($c)"
-  done
-done < "$W/security-wanted.txt"
+sed 's/^/  /' "$W/security-wanted.txt"
+# The tracker gives source versions, and a binary can have its own: samba 2:4.25.4 builds libldb2 2:2.11.0+samba4.25.4.
+# Asking for Version left those out, and samba was held back for weeks because its own libraries were missing.
+awk '{print $1, ">=", $2}' "$W/security-wanted.txt" > "$W/security-take.txt"
 # what companions.txt brings along with a source that has a fix
-while read -r src fixed; do
-  awk -v s="$src" '!/^#/ && $1 == s {print $2, $3}' "$HERE/companions.txt" | while read -r csrc cv; do
-    for c in $COMPONENTS; do
-      q="\$Source ($csrc), \$SourceVersion (= $cv)"
-      ap mirror search "deb-$c" "$q" >/dev/null 2>&1 || continue
-      ap repo import "deb-$c" "security-$V-$c" "$q" >/dev/null && log "security: $csrc $cv comes along with $src ($c)"
-    done
-  done
-done < "$W/security-wanted.txt"
+awk 'NR == FNR {fix[$1]; next} !/^#/ && $1 in fix {print $2, "=", $3}' "$W/security-wanted.txt" "$HERE/companions.txt" > "$W/security-along.txt"
+sed 's/^/  comes along: /' "$W/security-along.txt"
+cat "$W/security-along.txt" >> "$W/security-take.txt"
+taken=0
+for c in $COMPONENTS; do
+  by_source "$W/security-take.txt" repo import "deb-$c" "security-$V-$c" > "$W/import.txt"
+  taken=$((taken + $(grep -c ' imported$' "$W/import.txt" || true)))
+done
 # fixes that did not install on the release, rebuilt for it by .github/workflows/rebuild.yml
 if "$HERE/rebuilds.sh" "$V" "$W/rebuilds" && [ -n "$(ls "$W/rebuilds/debs" 2>/dev/null)" ]; then
   ap repo add "security-$V-main" /aptly/work/rebuilds/debs | grep -c "added$" | sed "s/$/ rebuilt package(s) checked in/" || true
@@ -74,7 +75,7 @@ fi
 for c in $COMPONENTS; do
   has mirror "debsec-$c" && ap repo import "debsec-$c" "security-$V-$c" 'Name' >/dev/null 2>&1 || true
 done
-log "security: $taken source package(s) checked in"
+log "security: $taken package(s) checked in"
 
 # A fix built against newer libraries than the release has cannot be installed on 26.12: hold it back (remove it
 # from -security again) and say so. It is tried again every day, and goes in once its dependencies are in.
@@ -123,13 +124,13 @@ while :; do
     case "$src" in *" ("*")") v=${src##*\(}; v=${v%\)};; esac
     src=${src%% *}; case "$src" in ""|"<no") src=$p;; esac
     echo "$src $v"
-  done < "$W/security-held.txt" | sort -u | while read -r src v; do
-    for c in $COMPONENTS; do
-      ap repo remove "security-$V-$c" "\$Source ($src), \$SourceVersion (= $v)" >/dev/null 2>&1 || true
-    done
+  done < "$W/security-held.txt" | sort -u > "$W/security-out.txt"
+  awk '{print $1, "=", $2}' "$W/security-out.txt" > "$W/security-remove.txt"
+  for c in $COMPONENTS; do by_source "$W/security-remove.txt" repo remove "security-$V-$c" >/dev/null; done
+  while read -r src v; do
     case "$v" in *taoci*) ;; *) echo "$src $v" >> "$W/HELD-$V.new" ;; esac
     log "security: held back source $src $v and all its packages (pass $pass): some of them need packages that are not in $V"
-  done
+  done < "$W/security-out.txt"
 done
 
 for s in "$V-updates" "$V-security"; do ap publish update -skip-signing "$s" "$EP" | tail -1; drop_stale_sigs "$s"; done
