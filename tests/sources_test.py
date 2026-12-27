@@ -58,8 +58,16 @@ class Sources(unittest.TestCase):
     def test_wanted(self):
         p = Path(self.root, "Packages")
         p.write_text(PACKAGES)
-        self.assertEqual(sources.wanted_sources([str(p)]), {
+        self.assertEqual(sources.wanted_sources([str(p)])[0], {
             ("samba", "2:4.25.4+dfsg-1"), ("mercurial", "7.2.6-2"), ("age", "1.3.1-2"), ("golang-1.27", "1.27.1-1"), ("rust-cc", "1.2.3-1")})
+
+    def test_binaries_in_built_using(self):
+        p = Path(self.root, "Packages")
+        p.write_text("Package: librust-libc-dev\nSource: rust-libc (0.2.186-1)\nVersion: 0.2.186-1+b1\n\n"
+                     "Package: openrgb\nVersion: 1.0-1\nBuilt-Using: librust-libc-dev (= 0.2.186-1+b1), gone-dev (= 2-1), openrgb (= 1.0-1)\n")
+        want, renamed = sources.wanted_sources([str(p)])
+        self.assertEqual(want, {("rust-libc", "0.2.186-1"), ("openrgb", "1.0-1"), ("gone-dev", "2-1")})
+        self.assertEqual(renamed, {("librust-libc-dev", "0.2.186-1+b1"): ("rust-libc", "0.2.186-1")})
 
     def test_file_names_stay_in_the_pool(self):
         for name in ("../../x", "a/b", ".bashrc"):
@@ -79,6 +87,10 @@ class Sources(unittest.TestCase):
         self.assertTrue(para.startswith("Format: 3.0 (quilt)\nPackage: age\n") and para.endswith("\nDirectory: pool/main/a/age"))
         self.assertNotIn("PGP", para)
         self.assertIsNone(sources.from_snapshot("age", "9"))
+        # a binary's name and version lead to its source
+        urls[f"{sources.SNAPSHOT}/mr/binary/age-dev/"] = b'{"result": [{"binary_version": "1.3.1-2+b4", "source": "age", "version": "1.3.1-2"}]}'
+        self.assertEqual(sources.from_snapshot("age-dev", "1.3.1-2+b4"), (component, para, base))
+        self.assertIsNone(sources.from_snapshot("age-dev", "1.3.1-2+b5"))
 
     def test_index_and_upload_list(self):
         db = sources.database(self.root)

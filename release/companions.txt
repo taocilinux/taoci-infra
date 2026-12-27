@@ -3,3 +3,15 @@
 # in when the first has a fix to bring in. It stays in if that fix is held back later, so it must be fine on its own.
 # Before adding a line, simulate installing everything that uses the package on the release, on amd64 and arm64.
 gst-plugins-bad1.0 zxing-cpp 3.2.2+ds-1
+golang-github-containers-gvisor-tap-vsocks golang-github-inetaf-tcpproxy 0.0~git20260515.c159a60-1
+guzzle php-guzzlehttp-psr7 3.7.0-1
+jackson-databind jackson-core 2.23.1-1
+nfs-ganesha ntirpc 15.11-3
+node-brace-expansion node-balanced-match 4.0.4-4
+node-minimatch node-isaacs-nonrecursive-glob-match 1.1.0-4
+node-glob node-path-scurry 3.0.3-4
+nodejs node-amaro 1.1.11+ds-2
+ruby-shrine ruby-down 6.1.0-3
+rust-p521 rust-ecdsa 0.17.1-1
+rust-p521 rust-elliptic-curve 0.14.3-1
+qt6-webengine openh264 2.7.0+dfsg-1
