@@ -68,6 +68,7 @@ versions migrate from unstable). So `refresh.sh`:
   fix itself, and holds back any fix that still cannot be installed on the release;
 - takes in the fixes that were held back before and are rebuilt for the release by now, see
   [build/README.md](../build/README.md#rebuilt-security-fixes);
+- looks for release packages that a fix breaks (`rdeps.py`), and brings in testing's build of those;
 - once Debian publishes `forky-security` (near the freeze), adds everything in it too;
 - copies Taoci packages newer than the release's into `<release>-updates`;
 - republishes those suites and stages them for signing.
