@@ -82,17 +82,37 @@ log "security: $taken source package(s) checked in"
 # (libasound2t64, which needs the new data) leaves the suite uninstallable and broke every ISO build from 2026-12-06.
 # Repeated until a pass holds nothing: holding ffmpeg back takes libavcodec63 away from qt6-multimedia and freerdp3,
 # which passed while it was there. One pass left both in, and KDE and GNOME uninstallable.
-pass=0; : > "$W/HELD-$V.new"
+security_have() {
+  for c in $COMPONENTS; do
+    ap repo search -format='{{.Package}} {{.Version}} {{.Architecture}} {{.Source}}' "security-$V-$c" 'Name' 2>/dev/null || true
+  done
+}
+pass=0; : > "$W/HELD-$V.new"; : > "$W/security-tried.txt"
 while :; do
   pass=$((pass+1))
   ap publish update -skip-signing "$V-security" "$EP" >/dev/null; drop_stale_sigs "$V-security"
-  : > "$W/security-have.txt"
-  for c in $COMPONENTS; do
-    ap repo search -format='{{.Package}} {{.Version}} {{.Architecture}} {{.Source}}' "security-$V-$c" 'Name' >> "$W/security-have.txt" 2>/dev/null || true
-  done
+  security_have > "$W/security-have.txt"
   [ -s "$W/security-have.txt" ] || break
   ax sh /release/installable.sh "$V" /aptly/work/security-have.txt "$COMPONENTS" "$ARCHS" > "$W/security-held.txt"
-  [ -s "$W/security-held.txt" ] || break
+  if [ ! -s "$W/security-held.txt" ]; then
+    # Everything in -security installs. Now the other way round: libzstd 1.6 is fine, but python3-zstandard of the
+    # release wants 1.5. Testing has a build that fits, unless it needs something newer itself; then the next pass
+    # takes it out again, and it is only named here.
+    ax python3 /release/rdeps.py /aptly/public/dists "$V" "$COMPONENTS" "$ARCHS" > "$W/security-breaks.txt"
+    while read -r action src why; do
+      if grep -qxF "$src" "$W/security-tried.txt"; then log "security: still broken by a fix: $why"; continue; fi
+      echo "$src" >> "$W/security-tried.txt"
+      for c in $COMPONENTS; do
+        if [ "$action" = drop ]; then ap repo remove "security-$V-$c" "\$Source ($src)" >/dev/null 2>&1 || true
+        elif ap mirror search "deb-$c" "\$Source ($src)" >/dev/null 2>&1; then
+          ap repo import "deb-$c" "security-$V-$c" "\$Source ($src)" >/dev/null
+        fi
+      done
+      log "security: $action $src: $why"
+    done < "$W/security-breaks.txt"
+    security_have | cmp -s - "$W/security-have.txt" && break
+    continue
+  fi
   if [ "$pass" -gt 10 ]; then
     log "security: packages still not installable after $((pass-1)) passes, not staging: $(cut -d' ' -f1 "$W/security-held.txt" | sort -u | tr '\n' ' ')"
     exit 1
