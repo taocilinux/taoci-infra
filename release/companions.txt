@@ -1,0 +1,5 @@
+# Packages a security fix needs that are not in the frozen release and are not security fixes themselves.
+# "<source with the fix> <source to bring along> <exact version>", from Debian testing. refresh.sh takes the second
+# in when the first has a fix to bring in. It stays in if that fix is held back later, so it must be fine on its own.
+# Before adding a line, simulate installing everything that uses the package on the release, on amd64 and arm64.
+gst-plugins-bad1.0 zxing-cpp 3.2.2+ds-1
