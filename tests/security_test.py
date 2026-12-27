@@ -89,6 +89,12 @@ class Security(unittest.TestCase):
         # what refresh.sh reads: "<source> <fixed version>", from the versions as apt compares them
         self.assertEqual(self.run_script().stdout, "debians 2.0-2\nours 1.2-5\n")
 
+    def test_rebuild_has_debians_fixes(self):
+        rebuilt = "Package: debians\nVersion: {}~26.12+taoci1\n"
+        self.assertEqual(self.run_script(packages=rebuilt.format("2.0-2")).stdout, "")
+        self.assertEqual(self.run_script(packages=rebuilt.format("2.0-1")).stdout, "debians 2.0-2\n")
+        self.assertEqual(self.run_script("--owned", packages=rebuilt.format("2.0-2")).stdout, "")
+
 
 if __name__ == "__main__":
     unittest.main()

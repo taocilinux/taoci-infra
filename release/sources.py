@@ -92,7 +92,8 @@ def wanted_sources(paths):
             for para in paragraphs(f.read()):
                 src, ver = field(para, "Source") or field(para, "Package"), field(para, "Version")
                 m = re.fullmatch(r"(\S+)\s+\((\S+)\)", src)
-                want.add(m.groups() if m else (src, ver))
+                src, ver = m.groups() if m else (src, ver)
+                want.add((src, re.sub(r"~\d\d\.\d\d\+taoci\d+$", "", ver)))     # our rebuild of Debian's source (build/rebuild.sh)
                 for f_ in ("Built-Using", "Static-Built-Using"):
                     want.update(re.findall(r"([a-z0-9][a-z0-9.+-]+)\s+\(=\s*([^)\s]+)\)", field(para, f_)))
     return want

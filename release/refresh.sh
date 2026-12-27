@@ -67,6 +67,10 @@ while read -r src fixed; do
     done
   done
 done < "$W/security-wanted.txt"
+# fixes that did not install on the release, rebuilt for it by .github/workflows/rebuild.yml
+if "$HERE/rebuilds.sh" "$V" "$W/rebuilds" && [ -n "$(ls "$W/rebuilds/debs" 2>/dev/null)" ]; then
+  ap repo add "security-$V-main" /aptly/work/rebuilds/debs | grep -c "added$" | sed "s/$/ rebuilt package(s) checked in/" || true
+fi
 for c in $COMPONENTS; do
   has mirror "debsec-$c" && ap repo import "debsec-$c" "security-$V-$c" 'Name' >/dev/null 2>&1 || true
 done
@@ -78,7 +82,7 @@ log "security: $taken source package(s) checked in"
 # (libasound2t64, which needs the new data) leaves the suite uninstallable and broke every ISO build from 2026-12-06.
 # Repeated until a pass holds nothing: holding ffmpeg back takes libavcodec63 away from qt6-multimedia and freerdp3,
 # which passed while it was there. One pass left both in, and KDE and GNOME uninstallable.
-pass=0
+pass=0; : > "$W/HELD-$V.new"
 while :; do
   pass=$((pass+1))
   ap publish update -skip-signing "$V-security" "$EP" >/dev/null; drop_stale_sigs "$V-security"
@@ -103,6 +107,7 @@ while :; do
     for c in $COMPONENTS; do
       ap repo remove "security-$V-$c" "\$Source ($src), \$SourceVersion (= $v)" >/dev/null 2>&1 || true
     done
+    case "$v" in *taoci*) ;; *) echo "$src $v" >> "$W/HELD-$V.new" ;; esac
     log "security: held back source $src $v and all its packages (pass $pass): some of them need packages that are not in $V"
   done
 done
@@ -112,4 +117,5 @@ for s in "$TAOCI_ALIAS-updates" "$TAOCI_ALIAS-security"; do
   # the alias publishes the same repos when it points at this release
   published "$s" && [ "$(ap publish show "$s" "$EP" 2>/dev/null | grep -c "$V")" -gt 0 ] && ap publish update -skip-signing "$s" "$EP" | tail -1 && drop_stale_sigs "$s"
 done
+mv "$W/HELD-$V.new" "$W/HELD-$V"   # rebuild.yml builds these for the release
 stage_for_signing

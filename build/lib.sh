@@ -7,9 +7,10 @@ die() { echo "${0##*/}: $*" >&2; exit 1; }
 # test suite on something no user has.
 case "$(uname -s)/$(uname -m)" in
   Linux/x86_64) ARCH=amd64; ENGINE=${TAOCI_DOCKER:-docker}; LIMITS=(); OWNER="$(id -u):$(id -g)" ;;
+  Linux/aarch64) ARCH=arm64; ENGINE=${TAOCI_DOCKER:-docker}; LIMITS=(); OWNER="$(id -u):$(id -g)" ;;
   # Apple's container gives a VM one gigabyte unless told otherwise. Files it writes already belong to the caller.
   Darwin/arm64) ARCH=arm64; ENGINE=${TAOCI_CONTAINER:-container}; LIMITS=(-c "$(sysctl -n hw.ncpu)" -m "${TAOCI_BUILD_MEM:-8G}"); OWNER="" ;;
-  *) die "builds run on x86_64 Linux (Docker) or Apple Silicon (container), not on $(uname -s) $(uname -m)" ;;
+  *) die "builds run on Linux (Docker, amd64 or arm64) or Apple Silicon (container), not on $(uname -s) $(uname -m)" ;;
 esac
 SUITE=$TAOCI_RELEASE   # --suite testing: Debian testing, what the next release will be cut from
 # The checksum in the tag makes an edited Dockerfile build a new image instead of reusing the old one.
