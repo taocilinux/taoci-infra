@@ -13,7 +13,7 @@ update arrives with `apt upgrade`, a new release included:
 | `26.12-updates` | Taoci's packages newer than the release's | daily |
 | `current`, `current-updates`, `current-security` | alias of the newest release (Codename = its version) | at each release |
 
-Components: `main contrib non-free non-free-firmware`; architectures amd64 and arm64; no sources.
+Components: `main contrib non-free non-free-firmware`; architectures amd64 and arm64.
 `main` holds Taoci's packages, which replace Debian's of the same name.
 
 ## Where it runs
@@ -40,6 +40,19 @@ taoci-apt (`keys/stage-allowed-signers`, namespace `taoci-release`), whose `Orig
 matches, and whose `Date` is not older than the copy it signed before. Taking over the web server or DNS is
 not enough to get an index signed; the staging key on ari is. Whoever controls ari controls the release
 contents, as with any build host.
+
+## Sources (`sources.sh`, hourly)
+
+`https://repo.taocilinux.org/source` has the source packages of a release, in the suites `26.12-source` and
+`current-source`, about 125 GB. It covers every Debian package in the release and its `-security` and `-updates`,
+and the sources built into them (`Built-Using`). Replaced security fixes stay, because they were distributed.
+
+`sources.py` finds them in the index Debian signed on the day of the release, then in today's, and the rest on
+snapshot.debian.org. It lives next to aptly, in `/srv/mirrors/build/sources`, with its own lock and upload, so a long
+upload never holds up a security fix. The index goes online once all its files are and CI has signed it.
+
+Taoci's own packages are not in there, their source is on GitHub. The log (`~/taoci-sources.log`) lists them as "not in
+Debian".
 
 ## Daily: security and updates (`refresh.sh`, 04:10)
 
