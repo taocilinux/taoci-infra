@@ -20,6 +20,9 @@ Package: libldb2
 Source: samba (2:4.25.4+dfsg-1)
 Version: 2:2.11.0+samba4.25.4+dfsg-1
 
+Package: mercurial
+Version: 7.2.6-2~26.12+taoci1
+
 Package: age
 Version: 1.3.1-2+b4
 Source: age (1.3.1-2)
@@ -56,7 +59,7 @@ class Sources(unittest.TestCase):
         p = Path(self.root, "Packages")
         p.write_text(PACKAGES)
         self.assertEqual(sources.wanted_sources([str(p)]), {
-            ("samba", "2:4.25.4+dfsg-1"), ("age", "1.3.1-2"), ("golang-1.27", "1.27.1-1"), ("rust-cc", "1.2.3-1")})
+            ("samba", "2:4.25.4+dfsg-1"), ("mercurial", "7.2.6-2"), ("age", "1.3.1-2"), ("golang-1.27", "1.27.1-1"), ("rust-cc", "1.2.3-1")})
 
     def test_file_names_stay_in_the_pool(self):
         for name in ("../../x", "a/b", ".bashrc"):

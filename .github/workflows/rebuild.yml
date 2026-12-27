@@ -1,0 +1,104 @@
+name: Rebuild held-back security fixes
+
+# refresh.sh on the build host lists the Debian fixes that do not install on the release (HELD-<release>). This builds
+# them against the release on amd64 and arm64, and puts them in the GitHub release "rebuilds-<release>". The next
+# refresh.sh takes them from there and tests them like every other fix.
+on:
+  schedule:
+    - cron: '20 9 * * *'
+  workflow_dispatch:
+    inputs:
+      retry:
+        description: Try the failed ones again
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rebuild
+
+jobs:
+  list:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.list.outputs.matrix }}
+      release: ${{ steps.list.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: list
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RETRY: ${{ inputs.retry }}
+        run: |
+          . release/release.env
+          curl -fsSL --retry 3 -o HELD "https://iso.taocilinux.org/release-sign/HELD-$TAOCI_RELEASE"
+          gh release download "rebuilds-$TAOCI_RELEASE" -p INDEX -p FAILED || echo "no rebuilds yet"
+          [ "$RETRY" != true ] || rm -f FAILED
+          build/rebuilds.py list HELD INDEX FAILED > matrix.json
+          echo "release=$TAOCI_RELEASE" >> "$GITHUB_OUTPUT"
+          echo "matrix=$(cat matrix.json)" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: list
+    if: needs.list.outputs.matrix != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.list.outputs.matrix) }}
+    name: ${{ matrix.source }} (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 340
+    env:
+      SOURCE: ${{ matrix.source }}
+      VERSION: ${{ matrix.version }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: build/rebuild.sh "$SOURCE=$VERSION" --out "$PWD/out/$SOURCE"
+      - name: Pack
+        run: |
+          cd "out/$SOURCE"
+          [ ! -f SHA256SUMS ] || sha256sum -c --quiet SHA256SUMS
+          find . -maxdepth 1 -type f \( -name '*.deb' -o -name '*.dsc' -o -name '*.debian.tar.*' -o -name '*.diff.gz' -o -name '*.buildinfo' \) \
+            ! -name '*-dbgsym_*' -printf '%f\n' | sort | tar cf "../$SOURCE.$ARCH.tar" -T -
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deb-${{ matrix.source }}.${{ matrix.arch }}
+          path: out/${{ matrix.source }}.${{ matrix.arch }}.tar
+          compression-level: 0
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: log-${{ matrix.source }}.${{ matrix.arch }}
+          path: out/${{ matrix.source }}/*.log
+          retention-days: 14
+
+  publish:
+    needs: [list, build]
+    if: always() && needs.list.result == 'success' && needs.list.outputs.matrix != '[]' && needs.build.result != 'cancelled' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write   # the release
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: deb-*
+          path: tars
+          merge-multiple: true
+      - name: Put them in the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: rebuilds-${{ needs.list.outputs.release }}
+          MATRIX: ${{ needs.list.outputs.matrix }}
+        run: |
+          printf '%s' "$MATRIX" > matrix.json; mkdir -p tars
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --prerelease --title "Security fixes rebuilt for Taoci ${TAG#rebuilds-}" \
+            --notes "Debian's source, built against this release. They reach installed systems through apt, not from here."
+          gh release download "$TAG" -p INDEX -p FAILED || true
+          build/rebuilds.py index matrix.json tars INDEX FAILED > upload
+          # INDEX last: refresh.sh checks each tar against it
+          [ ! -s upload ] || xargs -d '\n' gh release upload "$TAG" --clobber < upload
+          gh release upload "$TAG" --clobber FAILED INDEX

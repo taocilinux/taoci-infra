@@ -41,6 +41,11 @@ def tracker_version(v):
     return v if v and valid(v) else None
 
 
+def debian_version(v):
+    """Our unchanged rebuild 1.2-3~26.12+taoci1 (build/rebuild.sh) has the fixes of Debian's 1.2-3."""
+    return re.sub(r"~\d\d\.\d\d\+taoci\d+$", "", v)
+
+
 def release_sources(paths):
     """{source: highest version in the release's suites}"""
     have = {}
@@ -54,6 +59,7 @@ def release_sources(paths):
                 ver = fields["Version"]
                 if " (" in src:                       # "Source: foo (1.2-3)" when binary and source versions differ
                     src, ver = src[:-1].split(" (", 1)
+                ver = debian_version(ver)
                 if src not in have or newer(ver, have[src]):
                     have[src] = ver
     return have

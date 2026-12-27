@@ -73,6 +73,7 @@ stage_for_signing() {
 "
   done
   printf '%s' "$suites" > "$tmp/SUITES"
+  for f in "$APTLY_ROOT"/work/HELD-*; do [ ! -f "$f" ] || cp "$f" "$tmp/"; done   # for taoci-infra's rebuild.yml
   chmod -R a+rX "$tmp"; rm -rf "$SIGN_STAGE.old"
   mv "$SIGN_STAGE" "$SIGN_STAGE.old" 2>/dev/null || true; mv "$tmp" "$SIGN_STAGE"; rm -rf "$SIGN_STAGE.old"
   log "staged for signing: $(tr '\n' ' ' < "$SIGN_STAGE/SUITES")"
