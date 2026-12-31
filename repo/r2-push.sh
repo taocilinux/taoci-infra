@@ -13,5 +13,8 @@ export RCLONE_CONFIG_R2_TYPE=s3 RCLONE_CONFIG_R2_PROVIDER=Cloudflare \
 # Pull files other tools uploaded to the bucket (only ones missing here, so newer local files win), so the sync never deletes them.
 rclone copy "r2:$R2_BUCKET" "$SRC" --ignore-existing --exclude "/taoci/**" --exclude "/source/**" --exclude "index.html" --exclude "**/index.html" -q
 python3 "$HOME/iso/web/mkindex.py" repo "$SRC" "$HOME/iso/web/assets"
+# Cloudflare keeps .gz files for hours unless told not to, and an old Packages.gz next to a new InRelease breaks apt.
+# The sync below skips these files, they are already the same.
+rclone copy "$SRC/apt/dists" "r2:$R2_BUCKET/apt/dists" --checksum --header-upload "Cache-Control: no-cache" -q
 rclone sync "$SRC" "r2:$R2_BUCKET" --exclude "/taoci/**" --exclude "/source/**" --exclude ".*" --checksum --fast-list -q
 echo "pushed $SRC to r2:$R2_BUCKET"
